@@ -924,13 +924,13 @@
     })();
 
     // =========================================================
-    // CẤU HÌNH DANH SÁCH BẢN ĐỒ NỀN (GOOGLE MY MAPS) CHẠY SẴN TRONG BẢNG LỚP
+    // CẤU HÌNH DANH SÁCH BẢN ĐỒ NỀN CHẠY SẴN TRONG BẢNG LỚP
     // Thêm bao nhiêu bản đồ tùy thích theo mẫu bên dưới:
     // =========================================================
     const EMBED_MAPS = [
       {
         id: "embed_1",
-        name: "Bản đồ dự án kêu gọi đầu tư phường An Phú",
+        name: "Bản đồ Dự án Kêu gọi đầu tư",
         url: "https://www.google.com/maps/d/u/0/embed?mid=1YzdNDS6rkjmgCUV9XF9xptKH7LrvDsQ&hl=vi&ehbc=2E312F&ll=13.974094910614816,108.06219761522988&z=13",
         active: false // Đổi thành true nếu muốn tự động bật sẵn khi mở trang
       }
@@ -971,6 +971,42 @@
         name: "QHPK 04 Phường An Phú (29-11-25A)",
         format: "kmz",
         url: "./QHPK_04_PhuongAnPhu_29-11-25A.kmz",
+        loaded: false,
+        visible: false,
+        datasetId: null
+      },
+      {
+        id: "kmz_qhchung_anphu1",
+        name: "Kết nối GT Quy hoạch chung An Phú",
+        format: "kmz",
+        url: "./ban do qh chung-anPhu1.kmz",
+        loaded: false,
+        visible: false,
+        datasetId: null
+      },
+      {
+        id: "kmz_pk_anphu_pheduyet",
+        name: "Phân khu Phường An Phú (Phê duyệt)",
+        format: "kmz",
+        url: "./PK Phuong An Phu Pheduyet.kmz",
+        loaded: false,
+        visible: false,
+        datasetId: null
+      },
+      {
+        id: "kmz_pk_anphu_dukien",
+        name: "Phân khu Phường An Phú (Dự kiến)",
+        format: "kmz",
+        url: "./PK Phuong An Phu du kien.kmz",
+        loaded: false,
+        visible: false,
+        datasetId: null
+      },
+      {
+        id: "kmz_pk_anphu_dukien_hanh",
+        name: "Phân khu Phường An Phú (Dự kiến - Hạnh)",
+        format: "kmz",
+        url: "./PK Phuong An Phu du kien_hanh.kmz",
         loaded: false,
         visible: false,
         datasetId: null
