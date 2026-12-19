@@ -523,6 +523,41 @@
     background: #e8eaed;
   }
 
+  .dataset-opacity-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 7px;
+    background: #ffffff;
+    border-bottom: 1px solid #f1f3f4;
+  }
+
+  .dataset-opacity-row .op-lbl {
+    font-size: 10px;
+    color: #5f6368;
+    font-weight: bold;
+    flex-shrink: 0;
+  }
+
+  .dataset-opacity-row input[type="range"] {
+    flex: 1;
+    min-width: 55px;
+    height: 14px;
+    margin: 0;
+    accent-color: #1a73e8;
+    cursor: pointer;
+  }
+
+  .dataset-opacity-row .op-val {
+    font-size: 10px;
+    font-weight: bold;
+    color: #1a73e8;
+    width: 28px;
+    text-align: right;
+    flex-shrink: 0;
+    font-family: Consolas, Monaco, monospace;
+  }
+
   .sublayers-list {
     padding: 3px 5px 5px 14px;
     display: flex;
@@ -1641,6 +1676,7 @@
 
         const dataset = {
           id: 'map_' + (idCounter++),
+          opacity: Math.round(currentOpacity * 100),
           name: file.name.replace(/\.(dwg|dgn)$/i, ''),
           visible: true,
           collapsed: false,
@@ -1867,6 +1903,7 @@
 
         const dataset = {
           id: 'map_' + (idCounter++),
+          opacity: Math.round(currentOpacity * 100),
           name: fileName.replace(/\.dxf$/i, ''),
           visible: true,
           collapsed: false,
@@ -1897,6 +1934,7 @@
         const bounds = layer.getBounds();
         const dataset = {
           id: 'map_' + (idCounter++),
+          opacity: Math.round(currentOpacity * 100),
           name: fileName.replace(/\.(geo)?json$/i, ''),
           visible: true,
           collapsed: false,
@@ -2190,6 +2228,7 @@
 
         const dataset = {
           id: 'map_' + (idCounter++),
+          opacity: Math.round(currentOpacity * 100),
           name: fileName.replace(/\.(kmz|kml)$/i, ''),
           visible: true,
           collapsed: isBase,
@@ -2379,6 +2418,11 @@
                   <span class="map-group-name" onclick="toggleCollapse('${ds.id}')" title="${item.name}">${item.name}</span>
                   <button type="button" class="mini-btn" onclick="zoomToDataset('${ds.id}')" title="Phóng tới">🎯</button>
                 </div>
+                <div class="dataset-opacity-row" title="Chỉnh độ đậm/nhạt riêng cho lớp nền này">
+                  <span class="op-lbl">Đậm</span>
+                  <input type="range" id="opRange_${ds.id}" min="0" max="100" value="${ds.opacity ?? 70}" oninput="updateDatasetOpacity('${ds.id}', this.value)">
+                  <span class="op-val" id="opVal_${ds.id}">${ds.opacity ?? 70}%</span>
+                </div>
                 <div class="sublayers-list ${ds.collapsed ? 'collapsed' : ''}">
                   ${ds.subLayers.map(sub => `
                     <label class="sublayer-item" title="${sub.name}">
@@ -2418,6 +2462,11 @@
               <span class="map-group-name" onclick="toggleCollapse('${ds.id}')" title="${ds.name}">${ds.name}</span>
               <button type="button" class="mini-btn" onclick="zoomToDataset('${ds.id}')" title="Phóng tới">🎯</button>
               <button type="button" class="mini-btn" onclick="removeDataset('${ds.id}')" title="Xóa">✕</button>
+            </div>
+            <div class="dataset-opacity-row" title="Chỉnh độ đậm/nhạt riêng cho file này">
+              <span class="op-lbl">Đậm</span>
+              <input type="range" id="opRange_${ds.id}" min="0" max="100" value="${ds.opacity ?? 70}" oninput="updateDatasetOpacity('${ds.id}', this.value)">
+              <span class="op-val" id="opVal_${ds.id}">${ds.opacity ?? 70}%</span>
             </div>
             <div class="sublayers-list ${ds.collapsed ? 'collapsed' : ''}">
               ${ds.subLayers.map(sub => `
@@ -2529,23 +2578,46 @@
       renderLayerPanel();
     }
 
+    function applyDatasetOpacity(ds, opFloat) {
+      ds.subLayers.forEach(sub => {
+        if (sub.type === 'image') {
+          sub.layer.eachLayer(imgOv => {
+            if (imgOv.setOpacity) imgOv.setOpacity(opFloat);
+          });
+        } else if (sub.layer.setStyle) {
+          sub.layer.setStyle({
+            opacity: opFloat,
+            fillOpacity: opFloat * 0.35
+          });
+        }
+      });
+    }
+
+    function updateDatasetOpacity(dsId, val) {
+      const ds = mapDatasets.find(d => d.id === dsId);
+      if (!ds) return;
+      const numVal = Number(val);
+      ds.opacity = numVal;
+
+      const valEl = document.getElementById('opVal_' + dsId);
+      if (valEl) valEl.textContent = numVal + '%';
+
+      applyDatasetOpacity(ds, numVal / 100);
+    }
+
     function updateAllOpacity(val) {
-      document.getElementById('opacityValue').textContent = val + '%';
-      currentOpacity = val / 100;
+      const numVal = Number(val);
+      document.getElementById('opacityValue').textContent = numVal + '%';
+      currentOpacity = numVal / 100;
 
       mapDatasets.forEach(ds => {
-        ds.subLayers.forEach(sub => {
-          if (sub.type === 'image') {
-            sub.layer.eachLayer(imgOv => {
-              if (imgOv.setOpacity) imgOv.setOpacity(currentOpacity);
-            });
-          } else if (sub.layer.setStyle) {
-            sub.layer.setStyle({
-              opacity: currentOpacity,
-              fillOpacity: currentOpacity * 0.35
-            });
-          }
-        });
+        ds.opacity = numVal;
+        applyDatasetOpacity(ds, currentOpacity);
+
+        const rangeEl = document.getElementById('opRange_' + ds.id);
+        const valEl = document.getElementById('opVal_' + ds.id);
+        if (rangeEl) rangeEl.value = numVal;
+        if (valEl) valEl.textContent = numVal + '%';
       });
     }
 
