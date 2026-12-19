@@ -35,6 +35,29 @@
     z-index: 1;
   }
 
+  /* Khung chứa các bản đồ nền Google My Maps (iframe) */
+  #embedMapsContainer {
+    position: absolute;
+    inset: 0;
+    z-index: 500;
+    pointer-events: none;
+  }
+
+  .embed-map-frame {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: none;
+    display: none;
+    pointer-events: auto;
+    background: #ffffff;
+  }
+
+  .embed-map-frame.active {
+    display: block;
+  }
+
   /* Chấm xanh GPS tỏa sóng + Chóp la bàn chỉ hướng */
   .gps-dot-wrap {
     position: relative;
@@ -312,8 +335,8 @@
     position: absolute;
     top: calc(10px + env(safe-area-inset-top));
     right: calc(58px + env(safe-area-inset-right));
-    width: 185px;
-    min-width: 130px;
+    width: 195px;
+    min-width: 135px;
     max-width: calc(100vw - 70px);
     max-height: calc(100dvh - 30px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     background: rgba(255, 255, 255, 0.96);
@@ -401,9 +424,18 @@
     padding: 5px;
   }
 
+  .section-label {
+    font-size: 10px;
+    font-weight: bold;
+    color: #1a73e8;
+    text-transform: uppercase;
+    padding: 4px 3px 3px;
+    letter-spacing: 0.3px;
+  }
+
   .empty-state {
     text-align: center;
-    padding: 12px 4px;
+    padding: 10px 4px;
     font-size: 11px;
     color: #5f6368;
     line-height: 1.4;
@@ -420,10 +452,38 @@
   .map-group-header {
     display: flex;
     align-items: center;
-    gap: 3px;
-    padding: 5px 4px;
+    gap: 4px;
+    padding: 5px 5px;
     background: #f8f9fa;
     border-bottom: 1px solid #eceff1;
+  }
+
+  .embed-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 6px;
+    font-size: 11px;
+    font-weight: bold;
+    color: #202124;
+    cursor: pointer;
+    border-bottom: 1px solid #f1f3f4;
+  }
+
+  .embed-item:last-child {
+    border-bottom: none;
+  }
+
+  .embed-item.active-embed {
+    background: #e8f0fe;
+    color: #1a73e8;
+  }
+
+  .embed-item span {
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .toggle-arrow {
@@ -627,7 +687,7 @@
     }
     .layer-panel {
       right: calc(52px + env(safe-area-inset-right));
-      width: 155px;
+      width: 165px;
     }
     .tool-panel {
       left: calc(8px + env(safe-area-inset-left));
@@ -648,6 +708,9 @@
 <body>
   <div class="map-container" id="mapContainer">
     <div id="map"></div>
+
+    <!-- Lớp chứa các bản đồ nền Google My Maps chạy sẵn -->
+    <div id="embedMapsContainer"></div>
 
     <!-- Màn hình chờ khi mở file nặng -->
     <div class="loading-overlay" id="loadingOverlay">
@@ -706,18 +769,14 @@
       </div>
     </div>
 
-    <!-- Bảng quản lý tắt/mở các loại bản đồ & từng lớp con -->
+    <!-- Bảng quản lý tắt/mở các loại bản đồ nền & từng lớp con -->
     <div class="layer-panel" id="layerPanel">
       <div class="panel-resizer" id="panelResizer" title="Kéo sang trái/phải để đổi độ rộng"></div>
       <div class="panel-header">
         <span class="panel-title">🗂️ Lớp bản đồ</span>
         <button type="button" class="panel-close" onclick="toggleLayerPanel(false)" title="Đóng">✕</button>
       </div>
-      <div class="panel-body" id="layerList">
-        <div class="empty-state">
-          Chưa có bản đồ.<br>Bấm <b>📂 File</b> để thêm<br>(KMZ, KML, DXF, DWG, DGN).
-        </div>
-      </div>
+      <div class="panel-body" id="layerList"></div>
     </div>
 
     <!-- Cụm nút nổi dọc bên phải -->
@@ -784,12 +843,100 @@
 
   <script>
     // =========================================================
-    // CẤU HÌNH NHANH
+    // BẢO MẬT: KHÓA TRUY CẬP TRỰC TIẾP & CHỐNG TẢI TRANG
     // =========================================================
-    const CAD_API_URL = ""; // Dán link Render.com vào đây nếu muốn mở .DWG/.DGN
+    const SECRET_KEY = "GL2026"; // Đổi mã bí mật tại đây (nhớ đổi giống nhau ở code nhúng Google Sites)
 
+    (function checkAccess() {
+      const isInIframe = window.self !== window.top;
+      const params = new URLSearchParams(window.location.search);
+      const key = params.get("key") || window.location.hash.replace("#", "");
+      let isUnlocked = false;
+      try {
+        isUnlocked = sessionStorage.getItem("vn2000_auth") === SECRET_KEY;
+      } catch (e) {}
+
+      // Cho phép chạy tự động khi nhúng trong Google Sites (iframe) hoặc có mã bí mật hợp lệ
+      if (isInIframe || key === SECRET_KEY) {
+        try { sessionStorage.setItem("vn2000_auth", SECRET_KEY); } catch (e) {}
+      } else if (!isUnlocked) {
+        document.body.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:center;height:100vh;background:#111;color:#fff;font-family:Arial,sans-serif;text-align:center;padding:20px;">
+            <div>
+              <h2 style="color:#ff3b30;margin-bottom:8px;">🔒 Truy cập bị từ chối</h2>
+              <p style="font-size:14px;color:#ccc;">Vui lòng mở bản đồ thông qua trang Google Sites chính thức.</p>
+            </div>
+          </div>`;
+        throw new Error("Unauthorized access");
+      }
+
+      if (!isInIframe && window.history && window.history.replaceState) {
+        try {
+          window.history.replaceState({}, document.title, window.location.pathname);
+        } catch (e) {}
+      }
+
+      document.addEventListener("contextmenu", e => e.preventDefault());
+      document.addEventListener("keydown", e => {
+        if (
+          e.key === "F12" ||
+          (e.ctrlKey && ["s", "u", "S", "U"].includes(e.key)) ||
+          (e.ctrlKey && e.shiftKey && ["i", "I", "j", "J", "c", "C"].includes(e.key))
+        ) {
+          e.preventDefault();
+        }
+      });
+    })();
+
+    // =========================================================
+    // CẤU HÌNH DANH SÁCH BẢN ĐỒ NỀN (GOOGLE MY MAPS) CHẠY SẴN TRONG BẢNG LỚP
+    // Thêm bao nhiêu bản đồ tùy thích theo mẫu bên dưới:
+    // =========================================================
+    const EMBED_MAPS = [
+      {
+        id: "embed_1",
+        name: "Bản đồ dự án 1 (My Maps)",
+        url: "https://www.google.com/maps/d/u/0/embed?mid=1YzdNDS6rkjmgCUV9XF9xptKH7LrvDsQ&hl=vi&ehbc=2E312F&ll=13.974094910614816,108.06219761522988&z=13",
+        active: false // Đổi thành true nếu muốn tự động bật sẵn khi mở trang
+      }
+      // ,{
+      //   id: "embed_2",
+      //   name: "Bản đồ dự án 2 (My Maps)",
+      //   url: "https://www.google.com/maps/d/u/0/embed?mid=...",
+      //   active: false
+      // }
+    ];
+
+    // Dán link Render.com vào đây nếu muốn mở .DWG/.DGN (hoặc proxy tải KMZ từ Google Drive)
+    const CAD_API_URL = "";
+    const KMZ_PROXY_URL = ""; // VD: "https://cad-gialai.onrender.com/proxy?url="
+
+    // Danh sách bản đồ nền KMZ / KML có sẵn trong bảng lớp (luôn nằm dưới file mới nhập để hiển thị chồng lớp cùng nhau)
+    const PRESET_KMZ_MAPS = [
+      {
+        id: "kmz_qhpk04_anphu_a",
+        name: "Nền QHPK 04 Phường An Phú (29-11-25A)",
+        format: "kmz",
+        // Khuyên dùng: tải file lên cùng kho GitHub Pages (qua GitHub Desktop/git nếu >25MB) rồi đổi url thành: "./QHPK_04_PhuongAnPhu_29-11-25A.kmz"
+        url: "./QHPK_04_PhuongAnPhu_29-11-25A.kmz",
+        loaded: false,
+        visible: false,
+        datasetId: null
+      }
+      // ,{
+      //   id: "kmz_2",
+      //   name: "Bản đồ nền quy hoạch khác",
+      //   format: "kmz",
+      //   url: "./ten-file.kmz",
+      //   loaded: false,
+      //   visible: false,
+      //   datasetId: null
+      // }
+    ];
+
+    // Khai báo sẵn các link file KMZ/KML/DXF tự động tải ngay khi mở web (nên dùng file nhẹ < 10MB)
     const DEFAULT_MAPS = [
-      // { name: "Bản đồ dự án 1", url: "https://..." }
+      // { name: "Bản đồ KMZ 1", url: "./bando1.kmz" }
     ];
 
     // Hệ tọa độ VN-2000 tỉnh Gia Lai (Kinh tuyến trục 108°30', múi 3°, k0=0.9999)
@@ -797,11 +944,20 @@
 
     const isMobileDevice = window.matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
-    const canvasRenderer = L.canvas({ padding: 0.5 });
     const map = L.map('map', {
       zoomControl: true,
       preferCanvas: true
     }).setView([13.974094, 108.062197], 13);
+
+    // Tách 2 tầng hiển thị để Bản đồ nền (dưới) và File mới nhập vào (trên) hiển thị chồng lớp cùng nhau không bị che khuất
+    map.createPane('baseOverlayPane');
+    map.getPane('baseOverlayPane').style.zIndex = 350;
+    map.createPane('userOverlayPane');
+    map.getPane('userOverlayPane').style.zIndex = 450;
+
+    const baseCanvasRenderer = L.canvas({ pane: 'baseOverlayPane', padding: 0.5 });
+    const userCanvasRenderer = L.canvas({ pane: 'userOverlayPane', padding: 0.5 });
+    const canvasRenderer = userCanvasRenderer;
 
     ['floatingControls', 'layerPanel', 'coordBox', 'gotoPanel', 'measurePanel'].forEach(id => {
       const el = document.getElementById(id);
@@ -830,6 +986,42 @@
 
     const yieldUI = () => new Promise(resolve => setTimeout(resolve, 15));
 
+    // =========================================================
+    // QUẢN LÝ BẢN ĐỒ NỀN DẠNG LINK NHÚNG (GOOGLE MY MAPS)
+    // =========================================================
+    const embedContainer = document.getElementById('embedMapsContainer');
+
+    function initEmbedMaps() {
+      embedContainer.innerHTML = '';
+      EMBED_MAPS.forEach(item => {
+        const iframe = document.createElement('iframe');
+        iframe.id = 'frame_' + item.id;
+        iframe.className = 'embed-map-frame' + (item.active ? ' active' : '');
+        iframe.src = item.url;
+        iframe.loading = 'lazy';
+        iframe.allowFullscreen = true;
+        embedContainer.appendChild(iframe);
+      });
+    }
+
+    function toggleEmbedMap(embedId, checked) {
+      EMBED_MAPS.forEach(item => {
+        const frame = document.getElementById('frame_' + item.id);
+        if (item.id === embedId) {
+          item.active = checked;
+        } else if (checked) {
+          // Chỉ bật 1 bản đồ nền Google My Maps tại một thời điểm để không bị che nhau
+          item.active = false;
+        }
+        if (frame) {
+          frame.classList.toggle('active', item.active);
+        }
+      });
+      renderLayerPanel();
+    }
+
+    initEmbedMaps();
+
     // Kéo mở rộng / thu hẹp chiều rộng bảng lớp
     (function initPanelResize() {
       const panel = document.getElementById('layerPanel');
@@ -853,7 +1045,7 @@
         if (!isResizing) return;
         const deltaX = startX - e.clientX;
         const maxW = Math.min(420, window.innerWidth - 70);
-        const newWidth = Math.max(130, Math.min(maxW, startWidth + deltaX));
+        const newWidth = Math.max(135, Math.min(maxW, startWidth + deltaX));
         panel.style.width = newWidth + 'px';
         e.preventDefault();
       });
@@ -1014,14 +1206,12 @@
       const accuracy = pos.coords.accuracy || 20;
       const latlng = L.latLng(lat, lng);
 
-      // Lọc nhiễu nếu trước đó đã bắt được tín hiệu tốt
       if (!gpsFirstFix && lastGpsAccuracy < 25 && accuracy > 120) {
         return;
       }
 
       const movedDist = lastGpsLatLng ? lastGpsLatLng.distanceTo(latlng) : Infinity;
 
-      // Chống rung khi đứng yên
       if (!gpsFirstFix && movedDist < 1.5 && accuracy >= lastGpsAccuracy) {
         return;
       }
@@ -1073,7 +1263,6 @@
     function startAlwaysOnGPS(forceRestart = false) {
       if (!navigator.geolocation) return;
 
-      // Kiểm tra nếu đang chạy trong khung nhúng (Google Sites)
       const isInIframe = window.self !== window.top;
 
       if (gpsRetryTimer) {
@@ -1106,7 +1295,6 @@
               }
             }
           } else {
-            // Mất sóng / Timeout -> Tự động dò lại sau 4 giây
             if (isMobileDevice) {
               coordTitleEl.innerHTML = `VN-2000 Gia Lai <span class="acc-badge" style="background:#e37400">Đang dò lại...</span>`;
             }
@@ -1128,12 +1316,14 @@
       updateGpsBtnUI();
     }
 
-    // Bấm nút 📡 GPS: Luôn đưa bản đồ về vị trí hiện tại & khóa bám theo (không tắt GPS)
     function centerOnGPS() {
       if (!navigator.geolocation) {
         alert("Trình duyệt không hỗ trợ định vị GPS.");
         return;
       }
+      // Tự động tắt lớp My Maps nếu đang bật để nhìn thấy GPS trên nền VN-2000
+      toggleEmbedMap('', false);
+
       gpsFollow = true;
       startCompass();
       requestWakeLock();
@@ -1149,12 +1339,10 @@
       updateGpsBtnUI();
     }
 
-    // Tự động bật GPS ngay khi mở trang trên điện thoại
     if (isMobileDevice) {
       startAlwaysOnGPS();
     }
 
-    // Tự động khôi phục GPS & giữ sáng màn hình khi quay lại trình duyệt
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && (isMobileDevice || gpsWatchId !== null)) {
         requestWakeLock();
@@ -1189,7 +1377,10 @@
       const panel = document.getElementById('gotoPanel');
       const btn = document.getElementById('gotoBtn');
       const isOpen = typeof forceState === 'boolean' ? forceState : !panel.classList.contains('open');
-      if (isOpen) toggleMeasurePanel(false);
+      if (isOpen) {
+        toggleMeasurePanel(false);
+        toggleEmbedMap('', false);
+      }
       panel.classList.toggle('open', isOpen);
       btn.classList.toggle('active', isOpen);
       if (isOpen) setTimeout(() => inputXEl.focus(), 50);
@@ -1246,7 +1437,10 @@
       const panel = document.getElementById('measurePanel');
       const btn = document.getElementById('measureBtn');
       const isOpen = typeof forceState === 'boolean' ? forceState : !panel.classList.contains('open');
-      if (isOpen) toggleGotoPanel(false);
+      if (isOpen) {
+        toggleGotoPanel(false);
+        toggleEmbedMap('', false);
+      }
       panel.classList.toggle('open', isOpen);
       btn.classList.toggle('active', isOpen);
       isMeasuring = isOpen;
@@ -1351,6 +1545,7 @@
     const LAYER_PALETTE = ['#ff3b30', '#007aff', '#34c759', '#ff9500', '#af52de', '#00c7be', '#ff2d55', '#ffcc00'];
 
     function toggleBaseMap() {
+      toggleEmbedMap('', false);
       const icon = document.getElementById('layerIcon');
       const lbl = document.getElementById('layerLbl');
       if (isSatellite) {
@@ -1769,12 +1964,16 @@
       return null;
     }
 
-    function createGeoJsonLayer(geojson, defaultColor = '#ff3b30') {
+    function createGeoJsonLayer(geojson, defaultColor = '#ff3b30', isBase = false) {
+      const targetPane = isBase ? 'baseOverlayPane' : 'userOverlayPane';
+      const targetRenderer = isBase ? baseCanvasRenderer : userCanvasRenderer;
       return L.geoJSON(geojson, {
-        renderer: canvasRenderer,
+        pane: targetPane,
+        renderer: targetRenderer,
         pointToLayer: function (feature, latlng) {
           return L.circleMarker(latlng, {
-            renderer: canvasRenderer,
+            pane: targetPane,
+            renderer: targetRenderer,
             radius: 4,
             color: (feature.properties && feature.properties.stroke) || defaultColor,
             weight: 1.5,
@@ -1801,7 +2000,7 @@
       });
     }
 
-    async function extractKmlContents(kmlText, kmlPath, zip, visitedKmls, resultBag) {
+    async function extractKmlContents(kmlText, kmlPath, zip, visitedKmls, resultBag, isBase = false) {
       if (visitedKmls.has(kmlPath.toLowerCase())) return;
       visitedKmls.add(kmlPath.toLowerCase());
 
@@ -1831,6 +2030,7 @@
 
         if (imgUrl) {
           const ovLayer = L.imageOverlay(imgUrl, bounds, {
+            pane: isBase ? 'baseOverlayPane' : 'userOverlayPane',
             opacity: currentOpacity,
             interactive: false
           });
@@ -1864,7 +2064,7 @@
           if (geojson.features && geojson.features.length > 0) {
             hasFolderVector = true;
             const color = (geojson.features[0].properties && (geojson.features[0].properties.stroke || geojson.features[0].properties.fill)) || '#ff3b30';
-            const layer = createGeoJsonLayer(geojson, color);
+            const layer = createGeoJsonLayer(geojson, color, isBase);
             const b = layer.getBounds();
             if (b.isValid()) resultBag.bounds.extend(b);
 
@@ -1885,7 +2085,7 @@
         const fullGeojson = toGeoJSON.kml(kmlDom);
         if (fullGeojson.features && fullGeojson.features.length > 0) {
           const color = (fullGeojson.features[0].properties && (fullGeojson.features[0].properties.stroke || fullGeojson.features[0].properties.fill)) || '#ff3b30';
-          const layer = createGeoJsonLayer(fullGeojson, color);
+          const layer = createGeoJsonLayer(fullGeojson, color, isBase);
           const b = layer.getBounds();
           if (b.isValid()) resultBag.bounds.extend(b);
 
@@ -1911,13 +2111,13 @@
           const entry = findZipEntry(zip, nextPath);
           if (entry && entry.name.toLowerCase().endsWith('.kml')) {
             const subKmlText = await entry.async('text');
-            await extractKmlContents(subKmlText, entry.name, zip, visitedKmls, resultBag);
+            await extractKmlContents(subKmlText, entry.name, zip, visitedKmls, resultBag, isBase);
           }
         }
       }
     }
 
-    async function processMapFile(fileName, data, isKmz) {
+    async function processMapFile(fileName, data, isKmz, presetId = null, isBase = false) {
       setLoading(true, `⏳ Đang mở "${fileName}"...`, "Đang giải nén và tối ưu dữ liệu...");
       await yieldUI();
 
@@ -1927,6 +2127,13 @@
         let rootKmlText = '';
 
         if (isKmz) {
+          const headBytes = new Uint8Array(data.slice(0, 4));
+          if (headBytes[0] === 0x52 && headBytes[1] === 0x61 && headBytes[2] === 0x72 && headBytes[3] === 0x21) {
+            throw new Error(
+              "File này đang được nén bằng chuẩn RAR rồi đổi đuôi thành .KMZ nên trình duyệt không đọc được. " +
+              "Hãy giải nén ra file .KML rồi nén lại bằng chuẩn ZIP (Compress to ZIP) trước khi đổi đuôi thành .kmz."
+            );
+          }
           zip = await JSZip.loadAsync(data);
           const kmlNames = Object.keys(zip.files).filter(n => !zip.files[n].dir && n.toLowerCase().endsWith('.kml'));
           if (kmlNames.length === 0) {
@@ -1947,7 +2154,7 @@
           bounds: L.latLngBounds([])
         };
 
-        await extractKmlContents(rootKmlText, rootKmlPath, zip, new Set(), resultBag);
+        await extractKmlContents(rootKmlText, rootKmlPath, zip, new Set(), resultBag, isBase);
 
         const subLayers = [];
 
@@ -1977,25 +2184,153 @@
           id: 'map_' + (idCounter++),
           name: fileName.replace(/\.(kmz|kml)$/i, ''),
           visible: true,
-          collapsed: false,
+          collapsed: isBase,
+          isBase: isBase,
+          presetId: presetId,
           bounds: resultBag.bounds,
           blobUrls: resultBag.blobUrls,
           subLayers: subLayers
         };
 
         mapDatasets.push(dataset);
+        if (presetId) {
+          const preset = PRESET_KMZ_MAPS.find(p => p.id === presetId);
+          if (preset) {
+            preset.loaded = true;
+            preset.visible = true;
+            preset.datasetId = dataset.id;
+          }
+        }
         renderLayerPanel();
         zoomToDataset(dataset.id);
         toggleLayerPanel(true);
+        return dataset.id;
       } catch (err) {
         console.error(err);
         alert(`Lỗi khi đọc file "${fileName}": ${err.message}`);
+        return null;
       } finally {
         setLoading(false);
       }
     }
 
+    // Chuyển link Google Drive sang link tải trực tiếp (và qua proxy nếu có cấu hình)
+    function buildKmzFetchUrl(rawUrl) {
+      let targetUrl = rawUrl.trim();
+      const driveMatch = targetUrl.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+      if (driveMatch) {
+        targetUrl = `https://drive.usercontent.google.com/download?id=${driveMatch[1]}&export=download&confirm=t`;
+      }
+      if (KMZ_PROXY_URL && /^https?:\/\//i.test(targetUrl)) {
+        return KMZ_PROXY_URL + encodeURIComponent(targetUrl);
+      }
+      return targetUrl;
+    }
+
+    // Tải & bật/tắt bản đồ KMZ có sẵn trong bảng lớp
+    async function togglePresetKmz(presetId, checked) {
+      const preset = PRESET_KMZ_MAPS.find(p => p.id === presetId);
+      if (!preset) return;
+
+      if (checked) toggleEmbedMap('', false);
+
+      // Nếu đã tải vào bộ nhớ trước đó -> chỉ cần bật/tắt lớp (tức thì)
+      if (preset.loaded && preset.datasetId) {
+        preset.visible = checked;
+        toggleDataset(preset.datasetId, checked);
+        if (checked) zoomToDataset(preset.datasetId);
+        return;
+      }
+
+      if (!checked) {
+        preset.visible = false;
+        renderLayerPanel();
+        return;
+      }
+
+      const fetchUrl = buildKmzFetchUrl(preset.url);
+      const isDriveLink = /drive\.google\.com|drive\.usercontent\.google\.com/i.test(preset.url);
+      setLoading(true, `⏳ Đang tải "${preset.name}"...`, "Đang kết nối máy chủ tải dữ liệu KMZ...");
+      await yieldUI();
+
+      try {
+        const res = await fetch(fetchUrl);
+        if (!res.ok) {
+          throw new Error(`Máy chủ từ chối tải (HTTP ${res.status}).`);
+        }
+
+        // Đọc luồng dữ liệu để hiển thị tiến độ MB cho file nặng
+        const totalBytes = parseInt(res.headers.get('content-length') || '0', 10);
+        let buffer;
+
+        if (res.body && res.body.getReader) {
+          const reader = res.body.getReader();
+          const chunks = [];
+          let received = 0;
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            chunks.push(value);
+            received += value.length;
+            const mb = (received / 1048576).toFixed(1);
+            if (totalBytes > 0) {
+              const totalMb = (totalBytes / 1048576).toFixed(1);
+              const pct = Math.min(100, Math.round((received / totalBytes) * 100));
+              setLoading(true, `⏳ Đang tải "${preset.name}" (${pct}%)`, `Đã tải ${mb} MB / ${totalMb} MB`);
+            } else {
+              setLoading(true, `⏳ Đang tải "${preset.name}"...`, `Đã tải ${mb} MB...`);
+            }
+          }
+          const combined = new Uint8Array(received);
+          let offset = 0;
+          for (const chunk of chunks) {
+            combined.set(chunk, offset);
+            offset += chunk.length;
+          }
+          buffer = combined.buffer;
+        } else {
+          buffer = await res.arrayBuffer();
+        }
+
+        // Tự động nhận diện định dạng thực tế (KMZ = ZIP 'PK', RAR = 'Rar!', KML = '<kml')
+        const sig = new Uint8Array(buffer.slice(0, 4));
+        const isZipSig = (sig[0] === 0x50 && sig[1] === 0x4B);
+        const isRarSig = (sig[0] === 0x52 && sig[1] === 0x61 && sig[2] === 0x72 && sig[3] === 0x21);
+
+        if (isRarSig) {
+          throw new Error(
+            "File này đang bị nén ở định dạng RAR (đổi đuôi .KMZ). Trình duyệt chỉ đọc được chuẩn ZIP (.kmz). " +
+            "Hãy nén lại file .KML bằng chuẩn ZIP rồi đổi đuôi thành .kmz."
+          );
+        } else if (isZipSig) {
+          await processMapFile(preset.name + '.kmz', buffer, true, preset.id, true);
+        } else {
+          const text = new TextDecoder('utf-8').decode(buffer);
+          const head = text.slice(0, 1000).toLowerCase();
+          if (head.includes('<kml') || (head.includes('<?xml') && !head.includes('<html'))) {
+            await processMapFile(preset.name + '.kml', text, false, preset.id, true);
+          } else {
+            throw new Error(
+              "Google Drive trả về trang cảnh báo hoặc hạn chế tải xuống thay vì file bản đồ. " +
+              "Hãy tải file lên cùng kho GitHub Pages rồi đổi url thành './ten-file.kmz' (hoặc '.kml')."
+            );
+          }
+        }
+      } catch (err) {
+        console.error('Lỗi tải KMZ có sẵn:', err);
+        preset.visible = false;
+        renderLayerPanel();
+        setLoading(false);
+        const hint = isDriveLink
+          ? "\n\n👉 Nguyên nhân: Google Drive chặn trình duyệt tải trực tiếp (CORS), file quá nặng (>100MB) hoặc đang khóa quyền tải xuống.\n" +
+            "👉 Cách khắc phục: Nén file KMZ nhỏ lại (<50MB) rồi tải thẳng lên kho GitHub Pages (đổi url thành './ten-file.kmz'), hoặc lưu file trên Cloudflare R2 (có bật CORS)."
+          : "";
+        alert(`Không thể tải bản đồ "${preset.name}":\n${err.message}${hint}`);
+      }
+    }
+
     async function handleFileUpload(event) {
+      toggleEmbedMap('', false);
       const files = Array.from(event.target.files);
       for (const file of files) {
         const lower = file.name.toLowerCase();
@@ -2018,39 +2353,103 @@
 
     function renderLayerPanel() {
       const listEl = document.getElementById('layerList');
-      if (mapDatasets.length === 0) {
-        listEl.innerHTML = `<div class="empty-state">Chưa có bản đồ.<br>Bấm <b>📂 File</b> để thêm<br>(KMZ, KML, DXF, DWG, DGN).</div>`;
-        return;
+      let html = '';
+
+      // 1. Nhóm bản đồ nền (KMZ / KML có sẵn - nằm tầng dưới, hiển thị cùng file mới nhập)
+      if (PRESET_KMZ_MAPS.length > 0) {
+        html += `<div class="section-label">🗺️ Lớp nền (Chồng được với file mới)</div>`;
+        html += PRESET_KMZ_MAPS.map(item => {
+          const ds = item.datasetId ? mapDatasets.find(d => d.id === item.datasetId) : null;
+          if (ds) {
+            return `
+              <div class="map-group">
+                <div class="map-group-header" style="${item.visible ? 'background:#e8f0fe;' : ''}">
+                  <button type="button" class="toggle-arrow" onclick="toggleCollapse('${ds.id}')">
+                    ${ds.collapsed ? '▶' : '▼'}
+                  </button>
+                  <input type="checkbox" ${ds.visible ? 'checked' : ''} onchange="toggleDataset('${ds.id}', this.checked)">
+                  <span class="map-group-name" onclick="toggleCollapse('${ds.id}')" title="${item.name}">${item.name}</span>
+                  <button type="button" class="mini-btn" onclick="zoomToDataset('${ds.id}')" title="Phóng tới">🎯</button>
+                </div>
+                <div class="sublayers-list ${ds.collapsed ? 'collapsed' : ''}">
+                  ${ds.subLayers.map(sub => `
+                    <label class="sublayer-item" title="${sub.name}">
+                      <input type="checkbox" ${sub.visible ? 'checked' : ''} onchange="toggleSubLayer('${ds.id}', '${sub.id}', this.checked)">
+                      <span class="color-dot" style="background:${sub.color}"></span>
+                      <span>${sub.name}</span>
+                    </label>
+                  `).join('')}
+                </div>
+              </div>
+            `;
+          }
+          return `
+            <div class="map-group">
+              <label class="embed-item ${item.visible ? 'active-embed' : ''}" title="${item.name}">
+                <input type="checkbox" ${item.visible ? 'checked' : ''} onchange="togglePresetKmz('${item.id}', this.checked)">
+                <span>${item.name}</span>
+              </label>
+            </div>
+          `;
+        }).join('');
       }
 
-      listEl.innerHTML = mapDatasets.map(ds => `
-        <div class="map-group">
-          <div class="map-group-header">
-            <button type="button" class="toggle-arrow" onclick="toggleCollapse('${ds.id}')">
-              ${ds.collapsed ? '▶' : '▼'}
-            </button>
-            <input type="checkbox" ${ds.visible ? 'checked' : ''} onchange="toggleDataset('${ds.id}', this.checked)">
-            <span class="map-group-name" onclick="toggleCollapse('${ds.id}')" title="${ds.name}">${ds.name}</span>
-            <button type="button" class="mini-btn" onclick="zoomToDataset('${ds.id}')" title="Phóng tới">🎯</button>
-            <button type="button" class="mini-btn" onclick="removeDataset('${ds.id}')" title="Xóa">✕</button>
+      // 2. Nhóm file mới nhập vào (luôn hiển thị nổi phía trên lớp nền)
+      const userDatasets = mapDatasets.filter(ds => !ds.isBase);
+      html += `<div class="section-label">📂 File mới nhập (Hiển thị trên nền)</div>`;
+      if (userDatasets.length === 0) {
+        html += `<div class="empty-state">Chưa có file mới.<br>Bấm <b>📂 File</b> để nạp đè lên nền<br>(KMZ, KML, DXF, DWG, DGN).</div>`;
+      } else {
+        html += userDatasets.map(ds => `
+          <div class="map-group">
+            <div class="map-group-header">
+              <button type="button" class="toggle-arrow" onclick="toggleCollapse('${ds.id}')">
+                ${ds.collapsed ? '▶' : '▼'}
+              </button>
+              <input type="checkbox" ${ds.visible ? 'checked' : ''} onchange="toggleDataset('${ds.id}', this.checked)">
+              <span class="map-group-name" onclick="toggleCollapse('${ds.id}')" title="${ds.name}">${ds.name}</span>
+              <button type="button" class="mini-btn" onclick="zoomToDataset('${ds.id}')" title="Phóng tới">🎯</button>
+              <button type="button" class="mini-btn" onclick="removeDataset('${ds.id}')" title="Xóa">✕</button>
+            </div>
+            <div class="sublayers-list ${ds.collapsed ? 'collapsed' : ''}">
+              ${ds.subLayers.map(sub => `
+                <label class="sublayer-item" title="${sub.name}">
+                  <input type="checkbox" ${sub.visible ? 'checked' : ''} onchange="toggleSubLayer('${ds.id}', '${sub.id}', this.checked)">
+                  <span class="color-dot" style="background:${sub.color}"></span>
+                  <span>${sub.name}</span>
+                </label>
+              `).join('')}
+            </div>
           </div>
-          <div class="sublayers-list ${ds.collapsed ? 'collapsed' : ''}">
-            ${ds.subLayers.map(sub => `
-              <label class="sublayer-item" title="${sub.name}">
-                <input type="checkbox" ${sub.visible ? 'checked' : ''} onchange="toggleSubLayer('${ds.id}', '${sub.id}', this.checked)">
-                <span class="color-dot" style="background:${sub.color}"></span>
-                <span>${sub.name}</span>
-              </label>
-            `).join('')}
-          </div>
-        </div>
-      `).join('');
+        `).join('');
+      }
+
+      // 3. Nhóm bản đồ Google My Maps (chế độ xem riêng)
+      if (EMBED_MAPS.length > 0) {
+        html += `<div class="section-label">🌐 Google My Maps (Xem riêng)</div>`;
+        html += `<div class="map-group">` + EMBED_MAPS.map(item => `
+          <label class="embed-item ${item.active ? 'active-embed' : ''}" title="${item.name}">
+            <input type="checkbox" ${item.active ? 'checked' : ''} onchange="toggleEmbedMap('${item.id}', this.checked)">
+            <span>${item.name}</span>
+          </label>
+        `).join('') + `</div>`;
+      }
+
+      listEl.innerHTML = html;
     }
 
+    // Khởi tạo bảng lớp ngay khi mở trang
+    renderLayerPanel();
+
     function toggleDataset(dsId, checked) {
+      if (checked) toggleEmbedMap('', false);
       const ds = mapDatasets.find(d => d.id === dsId);
       if (!ds) return;
       ds.visible = checked;
+      if (ds.presetId) {
+        const p = PRESET_KMZ_MAPS.find(item => item.id === ds.presetId);
+        if (p) p.visible = checked;
+      }
       ds.subLayers.forEach(sub => {
         sub.visible = checked;
         if (checked) {
@@ -2063,6 +2462,7 @@
     }
 
     function toggleSubLayer(dsId, subId, checked) {
+      if (checked) toggleEmbedMap('', false);
       const ds = mapDatasets.find(d => d.id === dsId);
       if (!ds) return;
       const sub = ds.subLayers.find(s => s.id === subId);
@@ -2076,6 +2476,10 @@
       }
 
       ds.visible = ds.subLayers.some(s => s.visible);
+      if (ds.presetId) {
+        const p = PRESET_KMZ_MAPS.find(item => item.id === ds.presetId);
+        if (p) p.visible = ds.visible;
+      }
       renderLayerPanel();
     }
 
@@ -2087,6 +2491,7 @@
     }
 
     function zoomToDataset(dsId) {
+      toggleEmbedMap('', false);
       const ds = mapDatasets.find(d => d.id === dsId);
       if (!ds) return;
       if (ds.bounds && ds.bounds.isValid()) {
@@ -2107,6 +2512,10 @@
       });
       if (ds.blobUrls) {
         ds.blobUrls.forEach(url => URL.revokeObjectURL(url));
+      }
+      if (ds.presetId) {
+        const p = PRESET_KMZ_MAPS.find(item => item.id === ds.presetId);
+        if (p) { p.loaded = false; p.visible = false; p.datasetId = null; }
       }
       mapDatasets.splice(idx, 1);
       renderLayerPanel();
