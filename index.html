@@ -914,17 +914,25 @@
     // Danh sách bản đồ nền KMZ / KML có sẵn trong bảng lớp (luôn nằm dưới file mới nhập để hiển thị chồng lớp cùng nhau)
     const PRESET_KMZ_MAPS = [
       {
+        id: "kmz_qhchung_pleiku",
+        name: "Nền Quy hoạch chung Pleiku",
+        format: "kmz",
+        url: "./QHCHUNG_PLEIKU.kmz",
+        loaded: false,
+        visible: false,
+        datasetId: null
+      },
+      {
         id: "kmz_qhpk04_anphu_a",
         name: "Nền QHPK 04 Phường An Phú (29-11-25A)",
         format: "kmz",
-        // Khuyên dùng: tải file lên cùng kho GitHub Pages (qua GitHub Desktop/git nếu >25MB) rồi đổi url thành: "./QHPK_04_PhuongAnPhu_29-11-25A.kmz"
         url: "./QHPK_04_PhuongAnPhu_29-11-25A.kmz",
         loaded: false,
         visible: false,
         datasetId: null
       }
       // ,{
-      //   id: "kmz_2",
+      //   id: "kmz_3",
       //   name: "Bản đồ nền quy hoạch khác",
       //   format: "kmz",
       //   url: "./ten-file.kmz",
