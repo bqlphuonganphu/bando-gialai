@@ -214,13 +214,15 @@
     user-select: none;
   }
 
-  /* Bảng quản lý lớp */
+  /* Bảng quản lý lớp (có thể kéo co giãn rộng/hẹp và cao/thấp tùy ý) */
   .layer-panel {
     position: absolute;
     top: calc(64px + env(safe-area-inset-top));
     right: calc(58px + env(safe-area-inset-right));
-    width: 210px;
+    width: 220px;
+    min-width: 150px;
     max-width: calc(100vw - 72px);
+    min-height: 120px;
     max-height: calc(100dvh - 80px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     background: rgba(255, 255, 255, 0.96);
     border-radius: 10px;
@@ -229,8 +231,92 @@
     display: none;
     flex-direction: column;
     overflow: hidden;
+    padding-left: 10px;
+    padding-bottom: 10px;
   }
   .layer-panel.open { display: flex; }
+
+  /* Thanh kéo co giãn chiều ngang (cạnh trái) */
+  .panel-resizer-left {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 12px;
+    width: 12px;
+    cursor: ew-resize;
+    touch-action: none;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.03);
+    border-right: 1px solid #e8eaed;
+  }
+  .panel-resizer-left:hover, .panel-resizer-left.resizing {
+    background: rgba(26, 115, 232, 0.14);
+  }
+  .panel-resizer-left::after {
+    content: "";
+    width: 3px;
+    height: 32px;
+    border-radius: 3px;
+    background: #bdc1c6;
+    transition: background 0.15s;
+  }
+  .panel-resizer-left:hover::after, .panel-resizer-left.resizing::after {
+    background: #1a73e8;
+  }
+
+  /* Thanh kéo co giãn chiều cao (cạnh dưới) */
+  .panel-resizer-bottom {
+    position: absolute;
+    left: 12px;
+    right: 0;
+    bottom: 0;
+    height: 12px;
+    cursor: ns-resize;
+    touch-action: none;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.03);
+    border-top: 1px solid #e8eaed;
+  }
+  .panel-resizer-bottom:hover, .panel-resizer-bottom.resizing {
+    background: rgba(26, 115, 232, 0.14);
+  }
+  .panel-resizer-bottom::after {
+    content: "";
+    width: 32px;
+    height: 3px;
+    border-radius: 3px;
+    background: #bdc1c6;
+    transition: background 0.15s;
+  }
+  .panel-resizer-bottom:hover::after, .panel-resizer-bottom.resizing::after {
+    background: #1a73e8;
+  }
+
+  /* Góc kéo co giãn đồng thời cả rộng và cao (góc dưới trái) */
+  .panel-resizer-corner {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 14px;
+    height: 14px;
+    cursor: nesw-resize;
+    touch-action: none;
+    z-index: 11;
+    background: rgba(26, 115, 232, 0.08);
+    border-top-right-radius: 4px;
+  }
+  .panel-resizer-corner:hover, .panel-resizer-corner.resizing {
+    background: rgba(26, 115, 232, 0.35);
+  }
+  .is-resizing-panel .embed-map-frame {
+    pointer-events: none !important;
+  }
 
   .panel-header {
     display: flex;
@@ -320,6 +406,47 @@
     text-align: right;
     flex-shrink: 0;
     font-family: Consolas, Monaco, monospace;
+  }
+  .toggle-arrow {
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-size: 9px;
+    color: #5f6368;
+    width: 14px;
+    text-align: center;
+    flex-shrink: 0;
+    padding: 0;
+  }
+  .sublayers-list {
+    padding: 4px 6px 6px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    background: #ffffff;
+  }
+  .sublayers-list.collapsed { display: none; }
+  .sublayer-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    color: #3c4043;
+    padding: 2px 0;
+    cursor: pointer;
+  }
+  .sublayer-item span {
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .color-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    border: 1px solid rgba(0, 0, 0, 0.25);
   }
   .empty-state {
     text-align: center;
@@ -447,6 +574,9 @@
 
     <!-- Bảng quản lý lớp bản đồ -->
     <div class="layer-panel" id="layerPanel">
+      <div class="panel-resizer-left" id="resizerLeft" title="Kéo sang trái/phải để chỉnh độ rộng"></div>
+      <div class="panel-resizer-bottom" id="resizerBottom" title="Kéo lên/xuống để chỉnh chiều cao"></div>
+      <div class="panel-resizer-corner" id="resizerCorner" title="Kéo để chỉnh cả rộng và cao"></div>
       <div class="panel-header">
         <span class="panel-title">🗂️ Lớp bản đồ</span>
         <button type="button" class="panel-close" onclick="toggleLayerPanel(false)">✕</button>
@@ -577,8 +707,10 @@
         url: "./BẢN ĐỒ RANH GIỚI, TDP THÔN LÀNG, PHƯỜNG AN PHÚ.kmz",
         loaded: false,
         visible: false,
+        collapsed: false,
         opacity: 85,
-        layer: null
+        bounds: null,
+        subLayers: []
       }
     ];
 
@@ -977,28 +1109,153 @@
     }
 
     // =========================================================
-    // 5. MỞ FILE KMZ / KML / GEOJSON & CHỈNH ĐẬM / NHẠT
+    // 5. MỞ FILE KMZ / KML / GEOJSON, TÁCH LỚP CON & CHỈNH ĐẬM / NHẠT
     // =========================================================
-    function addGeoJsonData(name, geojson) {
-      const layer = L.geoJSON(geojson, {
+    const LAYER_PALETTE = ['#ff3b30', '#007aff', '#34c759', '#ff9500', '#af52de', '#00c7be', '#ff2d55', '#ffcc00'];
+
+    function createStyledGeoJsonLayer(geojson, defaultColor, opFloat) {
+      return L.geoJSON(geojson, {
+        pointToLayer: (f, latlng) => L.circleMarker(latlng, {
+          radius: 4.5,
+          color: (f.properties && f.properties.stroke) || defaultColor,
+          weight: 1.5,
+          fillColor: (f.properties && f.properties.fill) || defaultColor,
+          fillOpacity: opFloat
+        }),
         style: f => ({
-          color: (f.properties && f.properties.stroke) || '#ff3b30',
+          color: (f.properties && f.properties.stroke) || defaultColor,
           weight: (f.properties && f.properties['stroke-width']) || 2,
-          opacity: currentOpacity,
-          fillColor: (f.properties && f.properties.fill) || '#ff9500',
-          fillOpacity: currentOpacity * 0.4
+          opacity: opFloat,
+          fillColor: (f.properties && f.properties.fill) || defaultColor,
+          fillOpacity: opFloat * 0.4
         }),
         onEachFeature: (f, l) => {
           if (f.properties && (f.properties.name || f.properties.description)) {
             l.bindPopup(`<b>${f.properties.name || ''}</b><br>${f.properties.description || ''}`);
           }
         }
-      }).addTo(map);
+      });
+    }
 
+    // Tách từng <Folder> trong KML/KMZ thành từng lớp con bật/tắt độc lập
+    function buildSubLayersFromKmlDom(kmlDom, opFloat) {
+      const subLayers = [];
+      const totalBounds = L.latLngBounds([]);
+      let colorIdx = 0;
+
+      // Lấy các thẻ Style / StyleMap chung của file KML để giữ nguyên màu gốc khi tách Folder
+      const sharedStyles = [];
+      ['Style', 'StyleMap'].forEach(tag => {
+        Array.from(kmlDom.getElementsByTagName(tag)).forEach(el => sharedStyles.push(el));
+      });
+
+      const folders = Array.from(kmlDom.getElementsByTagName('Folder')).filter(folder => {
+        // Chỉ lấy Folder có chứa trực tiếp Placemark để tránh trùng lặp khi Folder lồng nhau
+        return Array.from(folder.children).some(ch => ch.localName === 'Placemark');
+      });
+
+      if (folders.length > 0) {
+        folders.forEach((folder, idx) => {
+          const nameEl = Array.from(folder.children).find(ch => ch.localName === 'name');
+          const folderName = (nameEl && nameEl.textContent.trim()) || `Lớp ${idx + 1}`;
+
+          const tempDoc = document.implementation.createDocument('http://www.opengis.net/kml/2.2', 'kml', null);
+          const docNode = tempDoc.createElementNS('http://www.opengis.net/kml/2.2', 'Document');
+          sharedStyles.forEach(st => docNode.appendChild(tempDoc.importNode(st, true)));
+
+          Array.from(folder.children).forEach(ch => {
+            if (ch.localName === 'Placemark') {
+              docNode.appendChild(tempDoc.importNode(ch, true));
+            }
+          });
+          tempDoc.documentElement.appendChild(docNode);
+
+          const geojson = toGeoJSON.kml(tempDoc);
+          if (geojson.features && geojson.features.length > 0) {
+            const firstProps = geojson.features[0].properties || {};
+            const color = firstProps.stroke || firstProps.fill || LAYER_PALETTE[colorIdx++ % LAYER_PALETTE.length];
+            const layer = createStyledGeoJsonLayer(geojson, color, opFloat).addTo(map);
+            const b = layer.getBounds();
+            if (b.isValid()) totalBounds.extend(b);
+
+            subLayers.push({
+              id: 'sub_' + (layerIdCounter++),
+              name: `${folderName} (${geojson.features.length})`,
+              color,
+              visible: true,
+              layer
+            });
+          }
+        });
+      }
+
+      // Nếu không có Folder (hoặc không tách được), nạp toàn bộ KML làm 1 lớp
+      if (subLayers.length === 0) {
+        const geojson = toGeoJSON.kml(kmlDom);
+        if (geojson.features && geojson.features.length > 0) {
+          const firstProps = geojson.features[0].properties || {};
+          const color = firstProps.stroke || firstProps.fill || LAYER_PALETTE[0];
+          const layer = createStyledGeoJsonLayer(geojson, color, opFloat).addTo(map);
+          const b = layer.getBounds();
+          if (b.isValid()) totalBounds.extend(b);
+          subLayers.push({
+            id: 'sub_' + (layerIdCounter++),
+            name: `Dữ liệu bản đồ (${geojson.features.length})`,
+            color,
+            visible: true,
+            layer
+          });
+        }
+      }
+
+      return { subLayers, bounds: totalBounds };
+    }
+
+    function buildSubLayersFromGeoJson(geojson, opFloat) {
+      const subLayers = [];
+      const totalBounds = L.latLngBounds([]);
+      const features = geojson.features || [];
+
+      const grouped = new Map();
+      features.forEach(f => {
+        const p = f.properties || {};
+        const key = p.Layer || p.layer || p.folder || p.Folder || 'Lớp mặc định';
+        if (!grouped.has(key)) grouped.set(key, []);
+        grouped.get(key).push(f);
+      });
+
+      let colorIdx = 0;
+      for (const [grpName, feats] of grouped.entries()) {
+        const firstProps = feats[0].properties || {};
+        const color = firstProps.stroke || firstProps.fill || LAYER_PALETTE[colorIdx++ % LAYER_PALETTE.length];
+        const layer = createStyledGeoJsonLayer({ type: 'FeatureCollection', features: feats }, color, opFloat).addTo(map);
+        const b = layer.getBounds();
+        if (b.isValid()) totalBounds.extend(b);
+        subLayers.push({
+          id: 'sub_' + (layerIdCounter++),
+          name: `${grpName} (${feats.length})`,
+          color,
+          visible: true,
+          layer
+        });
+      }
+
+      return { subLayers, bounds: totalBounds };
+    }
+
+    function addDatasetFromSubLayers(name, subLayers, bounds) {
+      if (!subLayers || subLayers.length === 0) return;
       const id = 'file_' + (layerIdCounter++);
-      dataLayers.push({ id, name, visible: true, opacity: Math.round(currentOpacity * 100), layer });
-      const b = layer.getBounds();
-      if (b.isValid()) map.fitBounds(b, { padding: [20, 20] });
+      dataLayers.push({
+        id,
+        name: name.replace(/\.(kmz|kml|geojson|json)$/i, ''),
+        visible: true,
+        collapsed: false,
+        opacity: Math.round(currentOpacity * 100),
+        bounds,
+        subLayers
+      });
+      if (bounds && bounds.isValid()) map.fitBounds(bounds, { padding: [20, 20] });
       renderLayerPanel();
     }
 
@@ -1008,18 +1265,22 @@
         const lower = file.name.toLowerCase();
         if (lower.endsWith('.kmz')) {
           const zip = await JSZip.loadAsync(await file.arrayBuffer());
-          const kmlName = Object.keys(zip.files).find(n => n.toLowerCase().endsWith('.kml'));
+          const kmlName = Object.keys(zip.files).find(n => !zip.files[n].dir && n.toLowerCase().endsWith('.kml'));
           if (kmlName) {
             const kmlText = await zip.files[kmlName].async('text');
-            const geojson = toGeoJSON.kml(new DOMParser().parseFromString(kmlText, 'text/xml'));
-            addGeoJsonData(file.name, geojson);
+            const kmlDom = new DOMParser().parseFromString(kmlText, 'text/xml');
+            const { subLayers, bounds } = buildSubLayersFromKmlDom(kmlDom, currentOpacity);
+            addDatasetFromSubLayers(file.name, subLayers, bounds);
           }
         } else if (lower.endsWith('.kml')) {
           const kmlText = await file.text();
-          const geojson = toGeoJSON.kml(new DOMParser().parseFromString(kmlText, 'text/xml'));
-          addGeoJsonData(file.name, geojson);
+          const kmlDom = new DOMParser().parseFromString(kmlText, 'text/xml');
+          const { subLayers, bounds } = buildSubLayersFromKmlDom(kmlDom, currentOpacity);
+          addDatasetFromSubLayers(file.name, subLayers, bounds);
         } else if (lower.endsWith('.geojson') || lower.endsWith('.json')) {
-          addGeoJsonData(file.name, JSON.parse(await file.text()));
+          const geojson = JSON.parse(await file.text());
+          const { subLayers, bounds } = buildSubLayersFromGeoJson(geojson, currentOpacity);
+          addDatasetFromSubLayers(file.name, subLayers, bounds);
         }
       }
       event.target.value = '';
@@ -1029,19 +1290,44 @@
       const item = dataLayers.find(d => d.id === id);
       if (!item) return;
       item.visible = checked;
+      if (checked) toggleEmbedMap('', false);
+      item.subLayers.forEach(sub => {
+        sub.visible = checked;
+        if (checked) {
+          if (!map.hasLayer(sub.layer)) sub.layer.addTo(map);
+        } else {
+          if (map.hasLayer(sub.layer)) map.removeLayer(sub.layer);
+        }
+      });
+      renderLayerPanel();
+    }
+
+    function toggleDataSubLayer(id, subId, checked) {
+      const item = dataLayers.find(d => d.id === id);
+      const sub = item && item.subLayers.find(s => s.id === subId);
+      if (!sub) return;
+      sub.visible = checked;
       if (checked) {
         toggleEmbedMap('', false);
-        if (!map.hasLayer(item.layer)) item.layer.addTo(map);
+        if (!map.hasLayer(sub.layer)) sub.layer.addTo(map);
       } else {
-        if (map.hasLayer(item.layer)) map.removeLayer(item.layer);
+        if (map.hasLayer(sub.layer)) map.removeLayer(sub.layer);
       }
+      item.visible = item.subLayers.some(s => s.visible);
       renderLayerPanel();
+    }
+
+    function toggleDataCollapse(id) {
+      const item = dataLayers.find(d => d.id === id);
+      if (item) { item.collapsed = !item.collapsed; renderLayerPanel(); }
     }
 
     function removeDataLayer(id) {
       const idx = dataLayers.findIndex(d => d.id === id);
       if (idx === -1) return;
-      if (map.hasLayer(dataLayers[idx].layer)) map.removeLayer(dataLayers[idx].layer);
+      dataLayers[idx].subLayers.forEach(sub => {
+        if (map.hasLayer(sub.layer)) map.removeLayer(sub.layer);
+      });
       dataLayers.splice(idx, 1);
       renderLayerPanel();
     }
@@ -1052,18 +1338,23 @@
 
       if (!checked) {
         item.visible = false;
-        if (item.layer && map.hasLayer(item.layer)) map.removeLayer(item.layer);
+        item.subLayers.forEach(sub => {
+          sub.visible = false;
+          if (map.hasLayer(sub.layer)) map.removeLayer(sub.layer);
+        });
         renderLayerPanel();
         return;
       }
 
       toggleEmbedMap('', false);
 
-      if (item.loaded && item.layer) {
+      if (item.loaded && item.subLayers.length > 0) {
         item.visible = true;
-        if (!map.hasLayer(item.layer)) item.layer.addTo(map);
-        const b = item.layer.getBounds();
-        if (b && b.isValid()) map.fitBounds(b, { padding: [20, 20] });
+        item.subLayers.forEach(sub => {
+          sub.visible = true;
+          if (!map.hasLayer(sub.layer)) sub.layer.addTo(map);
+        });
+        if (item.bounds && item.bounds.isValid()) map.fitBounds(item.bounds, { padding: [20, 20] });
         renderLayerPanel();
         return;
       }
@@ -1077,35 +1368,51 @@
         if (!kmlName) throw new Error("Không tìm thấy file .kml trong KMZ.");
 
         const kmlText = await zip.files[kmlName].async('text');
-        const geojson = toGeoJSON.kml(new DOMParser().parseFromString(kmlText, 'text/xml'));
+        const kmlDom = new DOMParser().parseFromString(kmlText, 'text/xml');
+        const opFloat = (item.opacity ?? 85) / 100;
+        const { subLayers, bounds } = buildSubLayersFromKmlDom(kmlDom, opFloat);
 
-        const layer = L.geoJSON(geojson, {
-          style: f => ({
-            color: (f.properties && f.properties.stroke) || '#ff3b30',
-            weight: (f.properties && f.properties['stroke-width']) || 2,
-            opacity: (item.opacity ?? 85) / 100,
-            fillColor: (f.properties && f.properties.fill) || '#ff9500',
-            fillOpacity: ((item.opacity ?? 85) / 100) * 0.4
-          }),
-          onEachFeature: (f, l) => {
-            if (f.properties && (f.properties.name || f.properties.description)) {
-              l.bindPopup(`<b>${f.properties.name || ''}</b><br>${f.properties.description || ''}`);
-            }
-          }
-        }).addTo(map);
-
-        item.layer = layer;
+        item.subLayers = subLayers;
+        item.bounds = bounds;
         item.loaded = true;
         item.visible = true;
+        item.collapsed = false;
 
-        const b = layer.getBounds();
-        if (b && b.isValid()) map.fitBounds(b, { padding: [20, 20] });
+        if (bounds && bounds.isValid()) map.fitBounds(bounds, { padding: [20, 20] });
         renderLayerPanel();
       } catch (err) {
         item.visible = false;
         renderLayerPanel();
         alert(`Không thể tải "${item.name}": ${err.message}\nHãy đảm bảo file KMZ đã được tải lên cùng thư mục với index1.html trên GitHub Pages.`);
       }
+    }
+
+    function togglePresetSubLayer(id, subId, checked) {
+      const item = PRESET_KMZ_MAPS.find(p => p.id === id);
+      const sub = item && item.subLayers.find(s => s.id === subId);
+      if (!sub) return;
+      sub.visible = checked;
+      if (checked) {
+        toggleEmbedMap('', false);
+        if (!map.hasLayer(sub.layer)) sub.layer.addTo(map);
+      } else {
+        if (map.hasLayer(sub.layer)) map.removeLayer(sub.layer);
+      }
+      item.visible = item.subLayers.some(s => s.visible);
+      renderLayerPanel();
+    }
+
+    function togglePresetCollapse(id) {
+      const item = PRESET_KMZ_MAPS.find(p => p.id === id);
+      if (item) { item.collapsed = !item.collapsed; renderLayerPanel(); }
+    }
+
+    function applySubLayersOpacity(subLayers, opFloat) {
+      (subLayers || []).forEach(sub => {
+        if (sub.layer && sub.layer.setStyle) {
+          sub.layer.setStyle({ opacity: opFloat, fillOpacity: opFloat * 0.4 });
+        }
+      });
     }
 
     function updateEmbedOpacity(id, val) {
@@ -1126,9 +1433,7 @@
       item.opacity = num;
       const valEl = document.getElementById('opVal_' + id);
       if (valEl) valEl.textContent = num + '%';
-      if (item.layer && item.layer.setStyle) {
-        item.layer.setStyle({ opacity: num / 100, fillOpacity: (num / 100) * 0.4 });
-      }
+      applySubLayersOpacity(item.subLayers, num / 100);
     }
 
     function updateDataLayerOpacity(id, val) {
@@ -1138,26 +1443,17 @@
       item.opacity = num;
       const valEl = document.getElementById('opVal_' + id);
       if (valEl) valEl.textContent = num + '%';
-      if (item.layer && item.layer.setStyle) {
-        item.layer.setStyle({ opacity: num / 100, fillOpacity: (num / 100) * 0.4 });
-      }
-    }
-
-    function zoomToLayerObj(layer) {
-      if (layer && layer.getBounds) {
-        const b = layer.getBounds();
-        if (b && b.isValid()) map.fitBounds(b, { padding: [20, 20] });
-      }
+      applySubLayersOpacity(item.subLayers, num / 100);
     }
 
     function zoomPresetKmz(id) {
       const item = PRESET_KMZ_MAPS.find(p => p.id === id);
-      if (item && item.layer) zoomToLayerObj(item.layer);
+      if (item && item.bounds && item.bounds.isValid()) map.fitBounds(item.bounds, { padding: [20, 20] });
     }
 
     function zoomDataLayer(id) {
       const item = dataLayers.find(d => d.id === id);
-      if (item && item.layer) zoomToLayerObj(item.layer);
+      if (item && item.bounds && item.bounds.isValid()) map.fitBounds(item.bounds, { padding: [20, 20] });
     }
 
     function renderLayerPanel() {
@@ -1182,8 +1478,9 @@
         html += PRESET_KMZ_MAPS.map(item => `
           <div class="map-group">
             <div class="embed-item ${item.visible ? 'active-embed' : ''}" title="${item.name}">
+              ${item.loaded && item.subLayers.length > 0 ? `<button type="button" class="toggle-arrow" onclick="togglePresetCollapse('${item.id}')">${item.collapsed ? '▶' : '▼'}</button>` : ''}
               <input type="checkbox" ${item.visible ? 'checked' : ''} onchange="togglePresetKmz('${item.id}', this.checked)">
-              <span onclick="togglePresetKmz('${item.id}', ${!item.visible})">${item.name}</span>
+              <span onclick="${item.loaded ? `togglePresetCollapse('${item.id}')` : `togglePresetKmz('${item.id}', ${!item.visible})`}">${item.name}</span>
               ${item.loaded ? `<button type="button" class="mini-btn" onclick="zoomPresetKmz('${item.id}')" title="Phóng tới">🎯</button>` : ''}
             </div>
             <div class="dataset-opacity-row" title="Chỉnh độ đậm/nhạt riêng cho lớp KMZ này">
@@ -1191,6 +1488,17 @@
               <input type="range" id="opRange_${item.id}" min="0" max="100" value="${item.opacity ?? 85}" oninput="updatePresetKmzOpacity('${item.id}', this.value)">
               <span class="op-val" id="opVal_${item.id}">${item.opacity ?? 85}%</span>
             </div>
+            ${item.loaded && item.subLayers.length > 0 ? `
+              <div class="sublayers-list ${item.collapsed ? 'collapsed' : ''}">
+                ${item.subLayers.map(sub => `
+                  <label class="sublayer-item" title="${sub.name}">
+                    <input type="checkbox" ${sub.visible ? 'checked' : ''} onchange="togglePresetSubLayer('${item.id}', '${sub.id}', this.checked)">
+                    <span class="color-dot" style="background:${sub.color}"></span>
+                    <span>${sub.name}</span>
+                  </label>
+                `).join('')}
+              </div>
+            ` : ''}
           </div>
         `).join('');
       }
@@ -1202,8 +1510,9 @@
         html += dataLayers.map(item => `
           <div class="map-group">
             <div class="file-item">
+              <button type="button" class="toggle-arrow" onclick="toggleDataCollapse('${item.id}')">${item.collapsed ? '▶' : '▼'}</button>
               <input type="checkbox" ${item.visible ? 'checked' : ''} onchange="toggleDataLayer('${item.id}', this.checked)">
-              <span title="${item.name}">${item.name}</span>
+              <span onclick="toggleDataCollapse('${item.id}')" title="${item.name}">${item.name}</span>
               <button type="button" class="mini-btn" onclick="zoomDataLayer('${item.id}')" title="Phóng tới">🎯</button>
               <button type="button" class="mini-btn" onclick="removeDataLayer('${item.id}')" title="Xóa">✕</button>
             </div>
@@ -1211,6 +1520,15 @@
               <span class="op-lbl">Đậm</span>
               <input type="range" id="opRange_${item.id}" min="0" max="100" value="${item.opacity ?? 100}" oninput="updateDataLayerOpacity('${item.id}', this.value)">
               <span class="op-val" id="opVal_${item.id}">${item.opacity ?? 100}%</span>
+            </div>
+            <div class="sublayers-list ${item.collapsed ? 'collapsed' : ''}">
+              ${item.subLayers.map(sub => `
+                <label class="sublayer-item" title="${sub.name}">
+                  <input type="checkbox" ${sub.visible ? 'checked' : ''} onchange="toggleDataSubLayer('${item.id}', '${sub.id}', this.checked)">
+                  <span class="color-dot" style="background:${sub.color}"></span>
+                  <span>${sub.name}</span>
+                </label>
+              `).join('')}
             </div>
           </div>
         `).join('');
@@ -1237,9 +1555,7 @@
       // Đồng bộ xuống từng file KMZ/KML tải lên
       dataLayers.forEach(item => {
         item.opacity = num;
-        if (item.layer && item.layer.setStyle) {
-          item.layer.setStyle({ opacity: currentOpacity, fillOpacity: currentOpacity * 0.4 });
-        }
+        applySubLayersOpacity(item.subLayers, currentOpacity);
         const r = document.getElementById('opRange_' + item.id);
         const v = document.getElementById('opVal_' + item.id);
         if (r) r.value = num;
@@ -1249,15 +1565,80 @@
       // Đồng bộ xuống từng lớp KMZ có sẵn
       PRESET_KMZ_MAPS.forEach(item => {
         item.opacity = num;
-        if (item.layer && item.layer.setStyle) {
-          item.layer.setStyle({ opacity: currentOpacity, fillOpacity: currentOpacity * 0.4 });
-        }
+        applySubLayersOpacity(item.subLayers, currentOpacity);
         const r = document.getElementById('opRange_' + item.id);
         const v = document.getElementById('opVal_' + item.id);
         if (r) r.value = num;
         if (v) v.textContent = num + '%';
       });
     }
+
+    // =========================================================
+    // CO GIÃN BẢNG LỚP TÙY Ý (RỘNG / CAO / GÓC — HỖ TRỢ CHUỘT & CẢM ỨNG)
+    // =========================================================
+    (function initLayerPanelResize() {
+      const panel = document.getElementById('layerPanel');
+      const handles = [
+        { el: document.getElementById('resizerLeft'), mode: 'x' },
+        { el: document.getElementById('resizerBottom'), mode: 'y' },
+        { el: document.getElementById('resizerCorner'), mode: 'xy' }
+      ];
+
+      let activeMode = null;
+      let activeHandle = null;
+      let startX = 0, startY = 0, startW = 0, startH = 0;
+
+      function onStart(e, mode, handleEl) {
+        e.preventDefault();
+        e.stopPropagation();
+        activeMode = mode;
+        activeHandle = handleEl;
+        const pt = e.touches ? e.touches[0] : e;
+        startX = pt.clientX;
+        startY = pt.clientY;
+        const rect = panel.getBoundingClientRect();
+        startW = rect.width;
+        startH = rect.height;
+        handleEl.classList.add('resizing');
+        document.body.classList.add('is-resizing-panel');
+      }
+
+      function onMove(e) {
+        if (!activeMode) return;
+        const pt = e.touches ? e.touches[0] : e;
+        if (activeMode === 'x' || activeMode === 'xy') {
+          const maxW = window.innerWidth - 72;
+          const newW = Math.max(150, Math.min(maxW, startW + (startX - pt.clientX)));
+          panel.style.width = newW + 'px';
+        }
+        if (activeMode === 'y' || activeMode === 'xy') {
+          const rect = panel.getBoundingClientRect();
+          const maxH = window.innerHeight - rect.top - 16;
+          const newH = Math.max(120, Math.min(maxH, startH + (pt.clientY - startY)));
+          panel.style.height = newH + 'px';
+        }
+      }
+
+      function onEnd() {
+        if (!activeMode) return;
+        if (activeHandle) activeHandle.classList.remove('resizing');
+        document.body.classList.remove('is-resizing-panel');
+        activeMode = null;
+        activeHandle = null;
+      }
+
+      handles.forEach(({ el, mode }) => {
+        if (!el) return;
+        el.addEventListener('mousedown', e => onStart(e, mode, el));
+        el.addEventListener('touchstart', e => onStart(e, mode, el), { passive: false });
+      });
+
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('touchmove', onMove, { passive: false });
+      window.addEventListener('mouseup', onEnd);
+      window.addEventListener('touchend', onEnd);
+      window.addEventListener('touchcancel', onEnd);
+    })();
 
     // Khởi tạo bản đồ mặc định & tự động mở sẵn bảng lớp để hiển thị các lớp
     initEmbedMaps();
