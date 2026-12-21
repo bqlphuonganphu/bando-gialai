@@ -125,17 +125,17 @@
     display: none;
   }
 
-  /* Cụm điều khiển nổi dọc bên phải */
+  /* Cụm điều khiển nổi dọc bên phải (hạ thấp xuống 1 nút để lộ nút Full của My Maps) */
   .floating-controls {
     position: absolute;
-    top: calc(10px + env(safe-area-inset-top));
+    top: calc(64px + env(safe-area-inset-top));
     right: calc(10px + env(safe-area-inset-right));
     z-index: 1000;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 6px;
-    max-height: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 74px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     overflow-y: auto;
     scrollbar-width: none;
   }
@@ -217,11 +217,11 @@
   /* Bảng quản lý lớp */
   .layer-panel {
     position: absolute;
-    top: calc(10px + env(safe-area-inset-top));
+    top: calc(64px + env(safe-area-inset-top));
     right: calc(58px + env(safe-area-inset-right));
     width: 210px;
     max-width: calc(100vw - 72px);
-    max-height: calc(100dvh - 30px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 80px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     background: rgba(255, 255, 255, 0.96);
     border-radius: 10px;
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
@@ -337,11 +337,20 @@
   .measure-hint { font-size: 10px; color: #5f6368; text-align: center; }
 
   @media (max-width: 480px) {
+    .floating-controls {
+      top: calc(58px + env(safe-area-inset-top));
+      max-height: calc(100dvh - 68px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    }
     .ctrl-btn { width: 38px; height: 38px; font-size: 15px; }
     .opacity-box { width: 38px; }
     .slider-track-wrap { height: 80px; }
     .opacity-slider { width: 75px; }
-    .layer-panel { right: calc(52px + env(safe-area-inset-right)); width: 185px; }
+    .layer-panel {
+      top: calc(58px + env(safe-area-inset-top));
+      right: calc(52px + env(safe-area-inset-right));
+      width: 185px;
+      max-height: calc(100dvh - 74px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    }
     .tool-panel { left: calc(8px + env(safe-area-inset-left)); top: calc(84px + env(safe-area-inset-top)); width: 220px; }
     .coord-box { padding: 4px 7px; bottom: calc(6px + env(safe-area-inset-bottom)); left: calc(6px + env(safe-area-inset-left)); }
     .coord-values { font-size: 11px; }
@@ -524,6 +533,18 @@
         name: "Bản đồ My Maps (Mặc định)",
         url: "https://www.google.com/maps/d/u/0/embed?mid=1rQYXM2xC3wqVCWdebOdbFZb_B6zPBIk&hl=vi&ehbc=2E312F&ll=13.978875144906707,108.0500127841956&z=13",
         active: true
+      }
+    ];
+
+    // Danh sách lớp bản đồ KMZ có sẵn trong bảng lớp
+    const PRESET_KMZ_MAPS = [
+      {
+        id: "kmz_ranhgioi_anphu",
+        name: "Ranh giới, TDP thôn làng P. An Phú",
+        url: "./BẢN ĐỒ RANH GIỚI, TDP THÔN LÀNG, PHƯỜNG AN PHÚ.kmz",
+        loaded: false,
+        visible: false,
+        layer: null
       }
     ];
 
@@ -986,6 +1007,68 @@
       renderLayerPanel();
     }
 
+    async function togglePresetKmz(id, checked) {
+      const item = PRESET_KMZ_MAPS.find(p => p.id === id);
+      if (!item) return;
+
+      if (!checked) {
+        item.visible = false;
+        if (item.layer && map.hasLayer(item.layer)) map.removeLayer(item.layer);
+        renderLayerPanel();
+        return;
+      }
+
+      toggleEmbedMap('', false);
+
+      if (item.loaded && item.layer) {
+        item.visible = true;
+        if (!map.hasLayer(item.layer)) item.layer.addTo(map);
+        const b = item.layer.getBounds();
+        if (b && b.isValid()) map.fitBounds(b, { padding: [20, 20] });
+        renderLayerPanel();
+        return;
+      }
+
+      try {
+        const res = await fetch(encodeURI(item.url));
+        if (!res.ok) throw new Error("Không tìm thấy file KMZ trên máy chủ (" + res.status + ")");
+        const buffer = await res.arrayBuffer();
+        const zip = await JSZip.loadAsync(buffer);
+        const kmlName = Object.keys(zip.files).find(n => !zip.files[n].dir && n.toLowerCase().endsWith('.kml'));
+        if (!kmlName) throw new Error("Không tìm thấy file .kml trong KMZ.");
+
+        const kmlText = await zip.files[kmlName].async('text');
+        const geojson = toGeoJSON.kml(new DOMParser().parseFromString(kmlText, 'text/xml'));
+
+        const layer = L.geoJSON(geojson, {
+          style: f => ({
+            color: (f.properties && f.properties.stroke) || '#ff3b30',
+            weight: (f.properties && f.properties['stroke-width']) || 2,
+            opacity: currentOpacity,
+            fillColor: (f.properties && f.properties.fill) || '#ff9500',
+            fillOpacity: currentOpacity * 0.4
+          }),
+          onEachFeature: (f, l) => {
+            if (f.properties && (f.properties.name || f.properties.description)) {
+              l.bindPopup(`<b>${f.properties.name || ''}</b><br>${f.properties.description || ''}`);
+            }
+          }
+        }).addTo(map);
+
+        item.layer = layer;
+        item.loaded = true;
+        item.visible = true;
+
+        const b = layer.getBounds();
+        if (b && b.isValid()) map.fitBounds(b, { padding: [20, 20] });
+        renderLayerPanel();
+      } catch (err) {
+        item.visible = false;
+        renderLayerPanel();
+        alert(`Không thể tải "${item.name}": ${err.message}\nHãy đảm bảo file KMZ đã được tải lên cùng thư mục với index1.html trên GitHub Pages.`);
+      }
+    }
+
     function renderLayerPanel() {
       const listEl = document.getElementById('layerList');
       let html = `<div class="section-label">🌐 Bản đồ nền (My Maps)</div><div class="map-group">`;
@@ -995,6 +1078,16 @@
           <span>${item.name}</span>
         </label>
       `).join('') + `</div>`;
+
+      if (PRESET_KMZ_MAPS.length > 0) {
+        html += `<div class="section-label">🗺️ Lớp KMZ có sẵn</div><div class="map-group">`;
+        html += PRESET_KMZ_MAPS.map(item => `
+          <label class="embed-item ${item.visible ? 'active-embed' : ''}" title="${item.name}">
+            <input type="checkbox" ${item.visible ? 'checked' : ''} onchange="togglePresetKmz('${item.id}', this.checked)">
+            <span>${item.name}</span>
+          </label>
+        `).join('') + `</div>`;
+      }
 
       html += `<div class="section-label">📂 Lớp dữ liệu tải lên</div>`;
       if (dataLayers.length === 0) {
@@ -1027,6 +1120,13 @@
           item.layer.setStyle({ opacity: currentOpacity, fillOpacity: currentOpacity * 0.4 });
         }
       });
+
+      // Chỉnh đậm/nhạt cho các lớp KMZ có sẵn
+      PRESET_KMZ_MAPS.forEach(item => {
+        if (item.layer && item.layer.setStyle) {
+          item.layer.setStyle({ opacity: currentOpacity, fillOpacity: currentOpacity * 0.4 });
+        }
+      });
     }
 
     // Khởi tạo bản đồ mặc định & bảng lớp
@@ -1041,13 +1141,31 @@
     const fullIcon = document.getElementById('fullIcon');
     const fullLbl = document.getElementById('fullLbl');
 
+    function openFullFallback() {
+      const url = window.location.origin + window.location.pathname + "?key=" + SECRET_KEY;
+      window.open(url, "_blank", "noopener,noreferrer");
+    }
+
     function toggleFullscreen() {
-      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      const fsEl = document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement;
       if (fsEl) {
-        (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+        const exit = document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen || document.msExitFullscreen;
+        if (exit) exit.call(document);
+        return;
+      }
+
+      const req = container.requestFullscreen || container.webkitRequestFullscreen || container.mozRequestFullScreen || container.msRequestFullscreen;
+      if (req) {
+        try {
+          const p = req.call(container);
+          if (p && typeof p.catch === 'function') {
+            p.catch(() => openFullFallback());
+          }
+        } catch (e) {
+          openFullFallback();
+        }
       } else {
-        const req = container.requestFullscreen || container.webkitRequestFullscreen;
-        if (req) req.call(container);
+        openFullFallback();
       }
     }
 
