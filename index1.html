@@ -289,6 +289,38 @@
     font-size: 11px; padding: 1px 3px; border-radius: 3px;
   }
   .mini-btn:hover { background: #e8eaed; }
+  .dataset-opacity-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 7px;
+    background: #fafafa;
+    border-bottom: 1px solid #eceff1;
+  }
+  .dataset-opacity-row:last-child { border-bottom: none; }
+  .dataset-opacity-row .op-lbl {
+    font-size: 10px;
+    font-weight: bold;
+    color: #5f6368;
+    flex-shrink: 0;
+  }
+  .dataset-opacity-row input[type="range"] {
+    flex: 1;
+    min-width: 55px;
+    height: 14px;
+    margin: 0;
+    accent-color: #1a73e8;
+    cursor: pointer;
+  }
+  .dataset-opacity-row .op-val {
+    font-size: 10px;
+    font-weight: bold;
+    color: #1a73e8;
+    width: 30px;
+    text-align: right;
+    flex-shrink: 0;
+    font-family: Consolas, Monaco, monospace;
+  }
   .empty-state {
     text-align: center;
     padding: 8px 4px;
@@ -532,7 +564,8 @@
         id: "embed_default",
         name: "Bản đồ My Maps (Mặc định)",
         url: "https://www.google.com/maps/d/u/0/embed?mid=1rQYXM2xC3wqVCWdebOdbFZb_B6zPBIk&hl=vi&ehbc=2E312F&ll=13.978875144906707,108.0500127841956&z=13",
-        active: true
+        active: true,
+        opacity: 100
       }
     ];
 
@@ -544,6 +577,7 @@
         url: "./BẢN ĐỒ RANH GIỚI, TDP THÔN LÀNG, PHƯỜNG AN PHÚ.kmz",
         loaded: false,
         visible: false,
+        opacity: 85,
         layer: null
       }
     ];
@@ -595,7 +629,7 @@
         iframe.id = 'frame_' + item.id;
         iframe.className = 'embed-map-frame' + (item.active ? ' active' : '');
         iframe.src = item.url;
-        iframe.style.opacity = currentOpacity;
+        iframe.style.opacity = (item.opacity ?? 100) / 100;
         iframe.allowFullscreen = true;
         embedContainer.appendChild(iframe);
       });
@@ -611,7 +645,7 @@
         }
         if (frame) {
           frame.classList.toggle('active', item.active);
-          frame.style.opacity = currentOpacity;
+          frame.style.opacity = (item.opacity ?? 100) / 100;
         }
       });
       renderLayerPanel();
@@ -770,6 +804,11 @@
     }
 
     function centerOnGPS() {
+      // Nếu đang chạy trong khung nhúng Google Sites (iframe), mở sang tab mới để dùng GPS không bị chặn
+      if (window.self !== window.top) {
+        openFullFallback();
+        return;
+      }
       if (!navigator.geolocation) {
         alert("Trình duyệt không hỗ trợ định vị GPS.");
         return;
@@ -957,7 +996,7 @@
       }).addTo(map);
 
       const id = 'file_' + (layerIdCounter++);
-      dataLayers.push({ id, name, visible: true, layer });
+      dataLayers.push({ id, name, visible: true, opacity: Math.round(currentOpacity * 100), layer });
       const b = layer.getBounds();
       if (b.isValid()) map.fitBounds(b, { padding: [20, 20] });
       renderLayerPanel();
@@ -1044,9 +1083,9 @@
           style: f => ({
             color: (f.properties && f.properties.stroke) || '#ff3b30',
             weight: (f.properties && f.properties['stroke-width']) || 2,
-            opacity: currentOpacity,
+            opacity: (item.opacity ?? 85) / 100,
             fillColor: (f.properties && f.properties.fill) || '#ff9500',
-            fillOpacity: currentOpacity * 0.4
+            fillOpacity: ((item.opacity ?? 85) / 100) * 0.4
           }),
           onEachFeature: (f, l) => {
             if (f.properties && (f.properties.name || f.properties.description)) {
@@ -1069,69 +1108,161 @@
       }
     }
 
+    function updateEmbedOpacity(id, val) {
+      const item = EMBED_MAPS.find(m => m.id === id);
+      if (!item) return;
+      const num = Number(val);
+      item.opacity = num;
+      const valEl = document.getElementById('opVal_' + id);
+      if (valEl) valEl.textContent = num + '%';
+      const frame = document.getElementById('frame_' + id);
+      if (frame) frame.style.opacity = num / 100;
+    }
+
+    function updatePresetKmzOpacity(id, val) {
+      const item = PRESET_KMZ_MAPS.find(p => p.id === id);
+      if (!item) return;
+      const num = Number(val);
+      item.opacity = num;
+      const valEl = document.getElementById('opVal_' + id);
+      if (valEl) valEl.textContent = num + '%';
+      if (item.layer && item.layer.setStyle) {
+        item.layer.setStyle({ opacity: num / 100, fillOpacity: (num / 100) * 0.4 });
+      }
+    }
+
+    function updateDataLayerOpacity(id, val) {
+      const item = dataLayers.find(d => d.id === id);
+      if (!item) return;
+      const num = Number(val);
+      item.opacity = num;
+      const valEl = document.getElementById('opVal_' + id);
+      if (valEl) valEl.textContent = num + '%';
+      if (item.layer && item.layer.setStyle) {
+        item.layer.setStyle({ opacity: num / 100, fillOpacity: (num / 100) * 0.4 });
+      }
+    }
+
+    function zoomToLayerObj(layer) {
+      if (layer && layer.getBounds) {
+        const b = layer.getBounds();
+        if (b && b.isValid()) map.fitBounds(b, { padding: [20, 20] });
+      }
+    }
+
+    function zoomPresetKmz(id) {
+      const item = PRESET_KMZ_MAPS.find(p => p.id === id);
+      if (item && item.layer) zoomToLayerObj(item.layer);
+    }
+
+    function zoomDataLayer(id) {
+      const item = dataLayers.find(d => d.id === id);
+      if (item && item.layer) zoomToLayerObj(item.layer);
+    }
+
     function renderLayerPanel() {
       const listEl = document.getElementById('layerList');
-      let html = `<div class="section-label">🌐 Bản đồ nền (My Maps)</div><div class="map-group">`;
+      let html = `<div class="section-label">🌐 Bản đồ nền (My Maps)</div>`;
       html += EMBED_MAPS.map(item => `
-        <label class="embed-item ${item.active ? 'active-embed' : ''}" title="${item.name}">
-          <input type="checkbox" ${item.active ? 'checked' : ''} onchange="toggleEmbedMap('${item.id}', this.checked)">
-          <span>${item.name}</span>
-        </label>
-      `).join('') + `</div>`;
-
-      if (PRESET_KMZ_MAPS.length > 0) {
-        html += `<div class="section-label">🗺️ Lớp KMZ có sẵn</div><div class="map-group">`;
-        html += PRESET_KMZ_MAPS.map(item => `
-          <label class="embed-item ${item.visible ? 'active-embed' : ''}" title="${item.name}">
-            <input type="checkbox" ${item.visible ? 'checked' : ''} onchange="togglePresetKmz('${item.id}', this.checked)">
+        <div class="map-group">
+          <label class="embed-item ${item.active ? 'active-embed' : ''}" title="${item.name}">
+            <input type="checkbox" ${item.active ? 'checked' : ''} onchange="toggleEmbedMap('${item.id}', this.checked)">
             <span>${item.name}</span>
           </label>
-        `).join('') + `</div>`;
+          <div class="dataset-opacity-row" title="Chỉnh độ đậm/nhạt riêng cho bản đồ này">
+            <span class="op-lbl">Đậm</span>
+            <input type="range" id="opRange_${item.id}" min="10" max="100" value="${item.opacity ?? 100}" oninput="updateEmbedOpacity('${item.id}', this.value)">
+            <span class="op-val" id="opVal_${item.id}">${item.opacity ?? 100}%</span>
+          </div>
+        </div>
+      `).join('');
+
+      if (PRESET_KMZ_MAPS.length > 0) {
+        html += `<div class="section-label">🗺️ Lớp KMZ có sẵn</div>`;
+        html += PRESET_KMZ_MAPS.map(item => `
+          <div class="map-group">
+            <div class="embed-item ${item.visible ? 'active-embed' : ''}" title="${item.name}">
+              <input type="checkbox" ${item.visible ? 'checked' : ''} onchange="togglePresetKmz('${item.id}', this.checked)">
+              <span onclick="togglePresetKmz('${item.id}', ${!item.visible})">${item.name}</span>
+              ${item.loaded ? `<button type="button" class="mini-btn" onclick="zoomPresetKmz('${item.id}')" title="Phóng tới">🎯</button>` : ''}
+            </div>
+            <div class="dataset-opacity-row" title="Chỉnh độ đậm/nhạt riêng cho lớp KMZ này">
+              <span class="op-lbl">Đậm</span>
+              <input type="range" id="opRange_${item.id}" min="0" max="100" value="${item.opacity ?? 85}" oninput="updatePresetKmzOpacity('${item.id}', this.value)">
+              <span class="op-val" id="opVal_${item.id}">${item.opacity ?? 85}%</span>
+            </div>
+          </div>
+        `).join('');
       }
 
       html += `<div class="section-label">📂 Lớp dữ liệu tải lên</div>`;
       if (dataLayers.length === 0) {
         html += `<div class="empty-state">Chưa có file.<br>Bấm <b>📂 File</b> để thêm KMZ / KML.</div>`;
       } else {
-        html += `<div class="map-group">` + dataLayers.map(item => `
-          <div class="file-item">
-            <input type="checkbox" ${item.visible ? 'checked' : ''} onchange="toggleDataLayer('${item.id}', this.checked)">
-            <span title="${item.name}">${item.name}</span>
-            <button type="button" class="mini-btn" onclick="removeDataLayer('${item.id}')" title="Xóa">✕</button>
+        html += dataLayers.map(item => `
+          <div class="map-group">
+            <div class="file-item">
+              <input type="checkbox" ${item.visible ? 'checked' : ''} onchange="toggleDataLayer('${item.id}', this.checked)">
+              <span title="${item.name}">${item.name}</span>
+              <button type="button" class="mini-btn" onclick="zoomDataLayer('${item.id}')" title="Phóng tới">🎯</button>
+              <button type="button" class="mini-btn" onclick="removeDataLayer('${item.id}')" title="Xóa">✕</button>
+            </div>
+            <div class="dataset-opacity-row" title="Chỉnh độ đậm/nhạt riêng cho file này">
+              <span class="op-lbl">Đậm</span>
+              <input type="range" id="opRange_${item.id}" min="0" max="100" value="${item.opacity ?? 100}" oninput="updateDataLayerOpacity('${item.id}', this.value)">
+              <span class="op-val" id="opVal_${item.id}">${item.opacity ?? 100}%</span>
+            </div>
           </div>
-        `).join('') + `</div>`;
+        `).join('');
       }
       listEl.innerHTML = html;
     }
 
     function updateOpacity(val) {
-      document.getElementById('opacityValue').textContent = val + '%';
-      currentOpacity = val / 100;
+      const num = Number(val);
+      document.getElementById('opacityValue').textContent = num + '%';
+      currentOpacity = num / 100;
 
-      // Chỉnh đậm/nhạt cho cả bản đồ Google My Maps mặc định
+      // Đồng bộ thanh đậm/nhạt tổng xuống từng lớp My Maps
       EMBED_MAPS.forEach(item => {
+        item.opacity = num;
         const frame = document.getElementById('frame_' + item.id);
         if (frame) frame.style.opacity = currentOpacity;
+        const r = document.getElementById('opRange_' + item.id);
+        const v = document.getElementById('opVal_' + item.id);
+        if (r) r.value = num;
+        if (v) v.textContent = num + '%';
       });
 
-      // Chỉnh đậm/nhạt cho các lớp dữ liệu KMZ/KML tải lên
+      // Đồng bộ xuống từng file KMZ/KML tải lên
       dataLayers.forEach(item => {
-        if (item.layer.setStyle) {
-          item.layer.setStyle({ opacity: currentOpacity, fillOpacity: currentOpacity * 0.4 });
-        }
-      });
-
-      // Chỉnh đậm/nhạt cho các lớp KMZ có sẵn
-      PRESET_KMZ_MAPS.forEach(item => {
+        item.opacity = num;
         if (item.layer && item.layer.setStyle) {
           item.layer.setStyle({ opacity: currentOpacity, fillOpacity: currentOpacity * 0.4 });
         }
+        const r = document.getElementById('opRange_' + item.id);
+        const v = document.getElementById('opVal_' + item.id);
+        if (r) r.value = num;
+        if (v) v.textContent = num + '%';
+      });
+
+      // Đồng bộ xuống từng lớp KMZ có sẵn
+      PRESET_KMZ_MAPS.forEach(item => {
+        item.opacity = num;
+        if (item.layer && item.layer.setStyle) {
+          item.layer.setStyle({ opacity: currentOpacity, fillOpacity: currentOpacity * 0.4 });
+        }
+        const r = document.getElementById('opRange_' + item.id);
+        const v = document.getElementById('opVal_' + item.id);
+        if (r) r.value = num;
+        if (v) v.textContent = num + '%';
       });
     }
 
-    // Khởi tạo bản đồ mặc định & bảng lớp
+    // Khởi tạo bản đồ mặc định & tự động mở sẵn bảng lớp để hiển thị các lớp
     initEmbedMaps();
     renderLayerPanel();
+    toggleLayerPanel(true);
 
     // =========================================================
     // 6. TOÀN MÀN HÌNH (FULLSCREEN)
