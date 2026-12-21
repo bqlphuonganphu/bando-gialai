@@ -579,7 +579,11 @@
       <div class="panel-resizer-corner" id="resizerCorner" title="Kéo để chỉnh cả rộng và cao"></div>
       <div class="panel-header">
         <span class="panel-title">🗂️ Lớp bản đồ</span>
-        <button type="button" class="panel-close" onclick="toggleLayerPanel(false)">✕</button>
+        <div style="display:flex;align-items:center;gap:2px;">
+          <button type="button" class="panel-close" onclick="saveMapState(true)" title="Lưu trạng thái bản đồ hiện tại">💾</button>
+          <button type="button" class="panel-close" onclick="resetSavedState()" title="Xóa dữ liệu đã lưu & đặt lại mặc định">↺</button>
+          <button type="button" class="panel-close" onclick="toggleLayerPanel(false)" title="Đóng">✕</button>
+        </div>
       </div>
       <div class="panel-body" id="layerList"></div>
     </div>
@@ -616,11 +620,11 @@
         <span class="lbl" id="layerLbl">Đường</span>
       </button>
 
-      <label class="ctrl-btn" for="fileInput" title="Mở file KMZ, KML, GeoJSON">
+      <label class="ctrl-btn" for="fileInput" title="Mở file KMZ, KML, DXF (CAD/MicroStation), DWG, DGN, GeoJSON">
         <span>📂</span>
         <span class="lbl">File</span>
       </label>
-      <input type="file" id="fileInput" accept=".kmz,.kml,.geojson,.json" multiple style="display:none" onchange="handleFileUpload(event)">
+      <input type="file" id="fileInput" accept=".kmz,.kml,.dxf,.geojson,.json,.dwg,.dgn" multiple style="display:none" onchange="handleFileUpload(event)">
 
       <div class="opacity-box" title="Chỉnh độ đậm/nhạt dữ liệu bản đồ">
         <span class="opacity-value" id="opacityValue">100%</span>
@@ -714,6 +718,9 @@
       }
     ];
 
+    // Đường dẫn API máy chủ Render.com để mở trực tiếp .dwg / .dgn (để trống nếu chỉ dùng .dxf/.kmz/.kml)
+    const CAD_API_URL = ""; // VD: "https://cad-gialai.onrender.com/convert"
+
     // Hệ tọa độ VN-2000 tỉnh Gia Lai (Kinh tuyến trục 108°30', múi 3°, k0 = 0.9999)
     const VN2000_GIALAI = "+proj=tmerc +lat_0=0 +lon_0=108.5 +k=0.9999 +x_0=500000 +y_0=0 +ellps=WGS84 +towgs84=-191.90441429,-39.30318279,-111.45032835,0.00928836,-0.01975479,0.00427372,0.252906278 +units=m +no_defs";
     const isMobileDevice = window.matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -781,6 +788,7 @@
         }
       });
       renderLayerPanel();
+      saveMapState();
     }
 
     function toggleBaseMap() {
@@ -799,6 +807,7 @@
         lbl.textContent = 'Đường';
       }
       isSatellite = !isSatellite;
+      saveMapState();
     }
 
     function toggleLayerPanel(forceState) {
@@ -807,6 +816,7 @@
       const isOpen = typeof forceState === 'boolean' ? forceState : !panel.classList.contains('open');
       panel.classList.toggle('open', isOpen);
       btn.classList.toggle('active', isOpen);
+      saveMapState();
     }
 
     // =========================================================
@@ -1219,7 +1229,7 @@
       const grouped = new Map();
       features.forEach(f => {
         const p = f.properties || {};
-        const key = p.Layer || p.layer || p.folder || p.Folder || 'Lớp mặc định';
+        const key = p.Layer || p.layer || (p.Level !== undefined ? `Level ${p.Level}` : null) || p.folder || p.Folder || 'Lớp mặc định';
         if (!grouped.has(key)) grouped.set(key, []);
         grouped.get(key).push(f);
       });
@@ -1243,20 +1253,266 @@
       return { subLayers, bounds: totalBounds };
     }
 
+    // Chuyển tọa độ từ bản vẽ CAD/MicroStation (VN-2000 Gia Lai hoặc WGS84) sang [lng, lat]
+    function cadPointToWgs84(x, y) {
+      if (isNaN(x) || isNaN(y)) return null;
+      if (Math.abs(x) <= 180 && Math.abs(y) <= 90) return [x, y];
+      let easting = x;
+      let northing = y;
+      // Tự nhận diện nếu bản vẽ đảo trục X (Bắc ~ 1.4tr-1.7tr) và Y (Đông ~ 300k-700k)
+      if (x > 1000000 && y < 900000) {
+        easting = y;
+        northing = x;
+      }
+      const [lng, lat] = proj4(VN2000_GIALAI, 'EPSG:4326', [easting, northing]);
+      if (isNaN(lng) || isNaN(lat) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+      return [lng, lat];
+    }
+
+    // Giải mã file .DXF (AutoCAD / MicroStation) thuần JS và tách theo từng Layer
+    function buildSubLayersFromDxfText(dxfText, opFloat) {
+      const lines = dxfText.split(/\r?\n/);
+      const layerFeatures = new Map();
+      const addFeat = (layerName, feature) => {
+        const key = layerName || '0';
+        if (!layerFeatures.has(key)) layerFeatures.set(key, []);
+        layerFeatures.get(key).push(feature);
+      };
+
+      let inEntities = false;
+      let i = 0;
+
+      while (i < lines.length - 1) {
+        const code = lines[i].trim();
+        const val = lines[i + 1].trim();
+        i += 2;
+
+        if (code === '2' && val === 'ENTITIES') { inEntities = true; continue; }
+        if (inEntities && code === '0' && val === 'ENDSEC') break;
+        if (!inEntities || code !== '0') continue;
+
+        const type = val.toUpperCase();
+        let layer = '0';
+
+        if (type === 'LINE') {
+          let x1, y1, x2, y2;
+          while (i < lines.length - 1 && lines[i].trim() !== '0') {
+            const c = lines[i].trim(), v = lines[i + 1].trim();
+            i += 2;
+            if (c === '8') layer = v;
+            else if (c === '10') x1 = parseFloat(v);
+            else if (c === '20') y1 = parseFloat(v);
+            else if (c === '11') x2 = parseFloat(v);
+            else if (c === '21') y2 = parseFloat(v);
+          }
+          const p1 = cadPointToWgs84(x1, y1);
+          const p2 = cadPointToWgs84(x2, y2);
+          if (p1 && p2) {
+            addFeat(layer, {
+              type: 'Feature',
+              properties: { name: `Layer: ${layer}` },
+              geometry: { type: 'LineString', coordinates: [p1, p2] }
+            });
+          }
+        } else if (type === 'LWPOLYLINE') {
+          const pts = [];
+          let closed = false;
+          let curX = null;
+          while (i < lines.length - 1 && lines[i].trim() !== '0') {
+            const c = lines[i].trim(), v = lines[i + 1].trim();
+            i += 2;
+            if (c === '8') layer = v;
+            else if (c === '70') closed = (parseInt(v, 10) & 1) === 1;
+            else if (c === '10') curX = parseFloat(v);
+            else if (c === '20' && curX !== null) {
+              const p = cadPointToWgs84(curX, parseFloat(v));
+              if (p) pts.push(p);
+              curX = null;
+            }
+          }
+          if (pts.length >= 2) {
+            if (closed && (pts[0][0] !== pts[pts.length - 1][0] || pts[0][1] !== pts[pts.length - 1][1])) {
+              pts.push(pts[0]);
+            }
+            addFeat(layer, {
+              type: 'Feature',
+              properties: { name: `Layer: ${layer}` },
+              geometry: closed && pts.length >= 4
+                ? { type: 'Polygon', coordinates: [pts] }
+                : { type: 'LineString', coordinates: pts }
+            });
+          }
+        } else if (type === 'POLYLINE') {
+          const pts = [];
+          let closed = false;
+          while (i < lines.length - 1 && lines[i].trim() !== '0') {
+            const c = lines[i].trim(), v = lines[i + 1].trim();
+            i += 2;
+            if (c === '8') layer = v;
+            else if (c === '70') closed = (parseInt(v, 10) & 1) === 1;
+          }
+          while (i < lines.length - 1) {
+            const c0 = lines[i].trim(), v0 = lines[i + 1].trim();
+            if (c0 === '0' && v0 === 'SEQEND') { i += 2; break; }
+            if (c0 === '0' && v0 === 'VERTEX') {
+              i += 2;
+              let vx, vy;
+              while (i < lines.length - 1 && lines[i].trim() !== '0') {
+                const c = lines[i].trim(), v = lines[i + 1].trim();
+                i += 2;
+                if (c === '10') vx = parseFloat(v);
+                else if (c === '20') vy = parseFloat(v);
+              }
+              const p = cadPointToWgs84(vx, vy);
+              if (p) pts.push(p);
+            } else {
+              break;
+            }
+          }
+          if (pts.length >= 2) {
+            if (closed && (pts[0][0] !== pts[pts.length - 1][0] || pts[0][1] !== pts[pts.length - 1][1])) {
+              pts.push(pts[0]);
+            }
+            addFeat(layer, {
+              type: 'Feature',
+              properties: { name: `Layer: ${layer}` },
+              geometry: closed && pts.length >= 4
+                ? { type: 'Polygon', coordinates: [pts] }
+                : { type: 'LineString', coordinates: pts }
+            });
+          }
+        } else if (type === 'CIRCLE') {
+          let cx, cy, r;
+          while (i < lines.length - 1 && lines[i].trim() !== '0') {
+            const c = lines[i].trim(), v = lines[i + 1].trim();
+            i += 2;
+            if (c === '8') layer = v;
+            else if (c === '10') cx = parseFloat(v);
+            else if (c === '20') cy = parseFloat(v);
+            else if (c === '40') r = parseFloat(v);
+          }
+          if (!isNaN(cx) && !isNaN(cy) && !isNaN(r) && r > 0) {
+            const ring = [];
+            for (let a = 0; a <= 24; a++) {
+              const rad = (a / 24) * Math.PI * 2;
+              const p = cadPointToWgs84(cx + r * Math.cos(rad), cy + r * Math.sin(rad));
+              if (p) ring.push(p);
+            }
+            if (ring.length >= 4) {
+              addFeat(layer, {
+                type: 'Feature',
+                properties: { name: `Layer: ${layer}` },
+                geometry: { type: 'Polygon', coordinates: [ring] }
+              });
+            }
+          }
+        } else if (type === 'POINT' || type === 'TEXT' || type === 'MTEXT') {
+          let px, py, txt = '';
+          while (i < lines.length - 1 && lines[i].trim() !== '0') {
+            const c = lines[i].trim(), v = lines[i + 1].trim();
+            i += 2;
+            if (c === '8') layer = v;
+            else if (c === '10') px = parseFloat(v);
+            else if (c === '20') py = parseFloat(v);
+            else if (c === '1') txt = v;
+          }
+          const p = cadPointToWgs84(px, py);
+          if (p) {
+            addFeat(layer, {
+              type: 'Feature',
+              properties: { name: txt || `Điểm (${layer})`, description: `Layer: ${layer}` },
+              geometry: { type: 'Point', coordinates: p }
+            });
+          }
+        }
+      }
+
+      const subLayers = [];
+      const totalBounds = L.latLngBounds([]);
+      let colorIdx = 0;
+
+      for (const [layerName, features] of layerFeatures.entries()) {
+        const color = LAYER_PALETTE[colorIdx++ % LAYER_PALETTE.length];
+        const geojson = { type: 'FeatureCollection', features };
+        const layer = createStyledGeoJsonLayer(geojson, color, opFloat).addTo(map);
+        const b = layer.getBounds();
+        if (b.isValid()) totalBounds.extend(b);
+        subLayers.push({
+          id: 'sub_' + (layerIdCounter++),
+          name: `${layerName} (${features.length})`,
+          color,
+          visible: true,
+          layer
+        });
+      }
+
+      return { subLayers, bounds: totalBounds };
+    }
+
+    // Chuyển đổi .DWG / .DGN thông qua máy chủ Render.com (nếu đã cấu hình CAD_API_URL)
+    async function processCadViaBackend(file) {
+      if (!CAD_API_URL) {
+        alert(
+          `File "${file.name}" là định dạng nhị phân (${file.name.toLowerCase().endsWith('.dwg') ? 'AutoCAD DWG' : 'MicroStation DGN'}) nên trình duyệt web tĩnh không đọc trực tiếp được.\n\n` +
+          `👉 Cách mở nhanh nhất (không cần máy chủ):\n` +
+          `Trong AutoCAD hoặc MicroStation, chọn Save As -> .DXF rồi mở trực tiếp bằng nút 📂 File.\n\n` +
+          `👉 Hoặc dán link API Render.com vào biến CAD_API_URL trong index1.html để mở trực tiếp file gốc.`
+        );
+        return;
+      }
+
+      try {
+        const formData = new FormData();
+        formData.append('file', file);
+        const res = await fetch(CAD_API_URL, { method: 'POST', body: formData });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.detail || `Lỗi máy chủ (${res.status})`);
+        }
+        const geojson = await res.json();
+        if (!geojson.features || geojson.features.length === 0) {
+          alert(`File "${file.name}" không có đối tượng tọa độ hợp lệ.`);
+          return;
+        }
+        const { subLayers, bounds } = buildSubLayersFromGeoJson(geojson, currentOpacity);
+        addDatasetFromSubLayers(file.name, subLayers, bounds);
+        await saveImportedFileToDB(file.name, '.geojson', JSON.stringify(geojson));
+      } catch (err) {
+        alert(`Không thể chuyển đổi "${file.name}":\n${err.message}`);
+      }
+    }
+
     function addDatasetFromSubLayers(name, subLayers, bounds) {
       if (!subLayers || subLayers.length === 0) return;
+      const cleanName = name.replace(/\.(kmz|kml|dxf|dwg|dgn|geojson|json)$/i, '');
+      const saved = loadSavedStateObj();
+      const savedEntry = saved && saved.fileStates ? saved.fileStates[cleanName] : null;
+      const opVal = savedEntry && typeof savedEntry.opacity === 'number' ? savedEntry.opacity : Math.round(currentOpacity * 100);
+
+      if (savedEntry) {
+        applySavedSubLayerStates(subLayers, savedEntry, opVal / 100);
+      }
+
+      // Nếu file cùng tên đã có trong danh sách thì thay thế để tránh trùng
+      const existIdx = dataLayers.findIndex(d => d.name === cleanName);
+      if (existIdx !== -1) {
+        dataLayers[existIdx].subLayers.forEach(s => { if (map.hasLayer(s.layer)) map.removeLayer(s.layer); });
+        dataLayers.splice(existIdx, 1);
+      }
+
       const id = 'file_' + (layerIdCounter++);
       dataLayers.push({
         id,
-        name: name.replace(/\.(kmz|kml|geojson|json)$/i, ''),
-        visible: true,
-        collapsed: false,
-        opacity: Math.round(currentOpacity * 100),
+        name: cleanName,
+        visible: savedEntry ? subLayers.some(s => s.visible) : true,
+        collapsed: savedEntry ? !!savedEntry.collapsed : false,
+        opacity: opVal,
         bounds,
         subLayers
       });
       if (bounds && bounds.isValid()) map.fitBounds(bounds, { padding: [20, 20] });
       renderLayerPanel();
+      saveMapState();
     }
 
     async function handleFileUpload(event) {
@@ -1264,23 +1520,39 @@
       for (const file of Array.from(event.target.files)) {
         const lower = file.name.toLowerCase();
         if (lower.endsWith('.kmz')) {
-          const zip = await JSZip.loadAsync(await file.arrayBuffer());
+          const buf = await file.arrayBuffer();
+          const zip = await JSZip.loadAsync(buf);
           const kmlName = Object.keys(zip.files).find(n => !zip.files[n].dir && n.toLowerCase().endsWith('.kml'));
           if (kmlName) {
             const kmlText = await zip.files[kmlName].async('text');
             const kmlDom = new DOMParser().parseFromString(kmlText, 'text/xml');
             const { subLayers, bounds } = buildSubLayersFromKmlDom(kmlDom, currentOpacity);
             addDatasetFromSubLayers(file.name, subLayers, bounds);
+            await saveImportedFileToDB(file.name, '.kmz', buf);
           }
         } else if (lower.endsWith('.kml')) {
           const kmlText = await file.text();
           const kmlDom = new DOMParser().parseFromString(kmlText, 'text/xml');
           const { subLayers, bounds } = buildSubLayersFromKmlDom(kmlDom, currentOpacity);
           addDatasetFromSubLayers(file.name, subLayers, bounds);
+          await saveImportedFileToDB(file.name, '.kml', kmlText);
+        } else if (lower.endsWith('.dxf')) {
+          const dxfText = await file.text();
+          const { subLayers, bounds } = buildSubLayersFromDxfText(dxfText, currentOpacity);
+          if (subLayers.length === 0) {
+            alert(`File DXF "${file.name}" không có đối tượng tọa độ hợp lệ (hoặc chưa gắn tọa độ VN-2000 Gia Lai).`);
+          } else {
+            addDatasetFromSubLayers(file.name, subLayers, bounds);
+            await saveImportedFileToDB(file.name, '.dxf', dxfText);
+          }
+        } else if (lower.endsWith('.dwg') || lower.endsWith('.dgn')) {
+          await processCadViaBackend(file);
         } else if (lower.endsWith('.geojson') || lower.endsWith('.json')) {
-          const geojson = JSON.parse(await file.text());
+          const text = await file.text();
+          const geojson = JSON.parse(text);
           const { subLayers, bounds } = buildSubLayersFromGeoJson(geojson, currentOpacity);
           addDatasetFromSubLayers(file.name, subLayers, bounds);
+          await saveImportedFileToDB(file.name, '.geojson', text);
         }
       }
       event.target.value = '';
@@ -1300,6 +1572,7 @@
         }
       });
       renderLayerPanel();
+      saveMapState();
     }
 
     function toggleDataSubLayer(id, subId, checked) {
@@ -1315,11 +1588,12 @@
       }
       item.visible = item.subLayers.some(s => s.visible);
       renderLayerPanel();
+      saveMapState();
     }
 
     function toggleDataCollapse(id) {
       const item = dataLayers.find(d => d.id === id);
-      if (item) { item.collapsed = !item.collapsed; renderLayerPanel(); }
+      if (item) { item.collapsed = !item.collapsed; renderLayerPanel(); saveMapState(); }
     }
 
     function removeDataLayer(id) {
@@ -1328,34 +1602,46 @@
       dataLayers[idx].subLayers.forEach(sub => {
         if (map.hasLayer(sub.layer)) map.removeLayer(sub.layer);
       });
+      const removedName = dataLayers[idx].name;
       dataLayers.splice(idx, 1);
+      removeImportedFileFromDB(removedName);
       renderLayerPanel();
+      saveMapState();
     }
 
-    async function togglePresetKmz(id, checked) {
+    async function togglePresetKmz(id, checked, opts = {}) {
       const item = PRESET_KMZ_MAPS.find(p => p.id === id);
       if (!item) return;
 
       if (!checked) {
         item.visible = false;
         item.subLayers.forEach(sub => {
-          sub.visible = false;
           if (map.hasLayer(sub.layer)) map.removeLayer(sub.layer);
         });
         renderLayerPanel();
+        saveMapState();
         return;
       }
 
-      toggleEmbedMap('', false);
+      if (!opts.skipFitBounds) toggleEmbedMap('', false);
+
+      const saved = loadSavedStateObj();
+      const savedEntry = opts.savedEntry || (saved && saved.presetKmz ? saved.presetKmz[id] : null);
 
       if (item.loaded && item.subLayers.length > 0) {
         item.visible = true;
+        const hasAnyVisible = item.subLayers.some(s => s.visible);
         item.subLayers.forEach(sub => {
-          sub.visible = true;
-          if (!map.hasLayer(sub.layer)) sub.layer.addTo(map);
+          if (!hasAnyVisible) sub.visible = true;
+          if (sub.visible) {
+            if (!map.hasLayer(sub.layer)) sub.layer.addTo(map);
+          } else {
+            if (map.hasLayer(sub.layer)) map.removeLayer(sub.layer);
+          }
         });
-        if (item.bounds && item.bounds.isValid()) map.fitBounds(item.bounds, { padding: [20, 20] });
+        if (!opts.skipFitBounds && item.bounds && item.bounds.isValid()) map.fitBounds(item.bounds, { padding: [20, 20] });
         renderLayerPanel();
+        saveMapState();
         return;
       }
 
@@ -1369,21 +1655,33 @@
 
         const kmlText = await zip.files[kmlName].async('text');
         const kmlDom = new DOMParser().parseFromString(kmlText, 'text/xml');
-        const opFloat = (item.opacity ?? 85) / 100;
+        const opVal = savedEntry && typeof savedEntry.opacity === 'number' ? savedEntry.opacity : (item.opacity ?? 85);
+        item.opacity = opVal;
+        const opFloat = opVal / 100;
         const { subLayers, bounds } = buildSubLayersFromKmlDom(kmlDom, opFloat);
+
+        if (savedEntry) {
+          applySavedSubLayerStates(subLayers, savedEntry, opFloat);
+          if (!subLayers.some(s => s.visible) && !opts.skipFitBounds) {
+            subLayers.forEach(s => { s.visible = true; if (!map.hasLayer(s.layer)) s.layer.addTo(map); });
+          }
+        }
 
         item.subLayers = subLayers;
         item.bounds = bounds;
         item.loaded = true;
-        item.visible = true;
-        item.collapsed = false;
+        item.visible = subLayers.some(s => s.visible);
+        item.collapsed = savedEntry ? !!savedEntry.collapsed : false;
 
-        if (bounds && bounds.isValid()) map.fitBounds(bounds, { padding: [20, 20] });
+        if (!opts.skipFitBounds && bounds && bounds.isValid()) map.fitBounds(bounds, { padding: [20, 20] });
         renderLayerPanel();
+        saveMapState();
       } catch (err) {
         item.visible = false;
         renderLayerPanel();
-        alert(`Không thể tải "${item.name}": ${err.message}\nHãy đảm bảo file KMZ đã được tải lên cùng thư mục với index1.html trên GitHub Pages.`);
+        if (!opts.skipFitBounds) {
+          alert(`Không thể tải "${item.name}": ${err.message}\nHãy đảm bảo file KMZ đã được tải lên cùng thư mục với index1.html trên GitHub Pages.`);
+        }
       }
     }
 
@@ -1400,11 +1698,12 @@
       }
       item.visible = item.subLayers.some(s => s.visible);
       renderLayerPanel();
+      saveMapState();
     }
 
     function togglePresetCollapse(id) {
       const item = PRESET_KMZ_MAPS.find(p => p.id === id);
-      if (item) { item.collapsed = !item.collapsed; renderLayerPanel(); }
+      if (item) { item.collapsed = !item.collapsed; renderLayerPanel(); saveMapState(); }
     }
 
     function applySubLayersOpacity(subLayers, opFloat) {
@@ -1424,6 +1723,7 @@
       if (valEl) valEl.textContent = num + '%';
       const frame = document.getElementById('frame_' + id);
       if (frame) frame.style.opacity = num / 100;
+      saveMapState();
     }
 
     function updatePresetKmzOpacity(id, val) {
@@ -1434,6 +1734,7 @@
       const valEl = document.getElementById('opVal_' + id);
       if (valEl) valEl.textContent = num + '%';
       applySubLayersOpacity(item.subLayers, num / 100);
+      saveMapState();
     }
 
     function updateDataLayerOpacity(id, val) {
@@ -1444,6 +1745,7 @@
       const valEl = document.getElementById('opVal_' + id);
       if (valEl) valEl.textContent = num + '%';
       applySubLayersOpacity(item.subLayers, num / 100);
+      saveMapState();
     }
 
     function zoomPresetKmz(id) {
@@ -1505,7 +1807,7 @@
 
       html += `<div class="section-label">📂 Lớp dữ liệu tải lên</div>`;
       if (dataLayers.length === 0) {
-        html += `<div class="empty-state">Chưa có file.<br>Bấm <b>📂 File</b> để thêm KMZ / KML.</div>`;
+        html += `<div class="empty-state">Chưa có file.<br>Bấm <b>📂 File</b> để thêm KMZ, KML, DXF, DWG, DGN.</div>`;
       } else {
         html += dataLayers.map(item => `
           <div class="map-group">
@@ -1571,6 +1873,7 @@
         if (r) r.value = num;
         if (v) v.textContent = num + '%';
       });
+      saveMapState();
     }
 
     // =========================================================
@@ -1625,6 +1928,7 @@
         document.body.classList.remove('is-resizing-panel');
         activeMode = null;
         activeHandle = null;
+        saveMapState();
       }
 
       handles.forEach(({ el, mode }) => {
@@ -1640,10 +1944,312 @@
       window.addEventListener('touchcancel', onEnd);
     })();
 
-    // Khởi tạo bản đồ mặc định & tự động mở sẵn bảng lớp để hiển thị các lớp
-    initEmbedMaps();
-    renderLayerPanel();
-    toggleLayerPanel(true);
+    // =========================================================
+    // 5B. TỰ ĐỘNG LƯU TRẠNG THÁI BẢN ĐỒ, LỚP ẨN/HIỆN & FILE IMPORT
+    // =========================================================
+    const STATE_STORAGE_KEY = 'VN2000_GIALAI_MAP_STATE_V1';
+    const IDB_NAME = 'VN2000_GIALAI_FILES_DB';
+    const IDB_STORE = 'imported_files';
+    let isRestoringState = false;
+
+    function openFilesDB() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) return resolve(null);
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) {
+            db.createObjectStore(IDB_STORE, { keyPath: 'key' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      });
+    }
+
+    async function saveImportedFileToDB(fileName, ext, data) {
+      try {
+        const db = await openFilesDB();
+        if (!db) return;
+        const key = fileName.replace(/\.(kmz|kml|dxf|dwg|dgn|geojson|json)$/i, '');
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put({ key, fileName, ext, data, savedAt: Date.now() });
+      } catch (e) {
+        console.warn('Không thể lưu file vào bộ nhớ trình duyệt:', e);
+      }
+    }
+
+    async function removeImportedFileFromDB(key) {
+      try {
+        const db = await openFilesDB();
+        if (!db) return;
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).delete(key);
+      } catch (e) {}
+    }
+
+    async function getAllImportedFilesFromDB() {
+      try {
+        const db = await openFilesDB();
+        if (!db) return [];
+        return await new Promise((resolve) => {
+          const tx = db.transaction(IDB_STORE, 'readonly');
+          const req = tx.objectStore(IDB_STORE).getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => resolve([]);
+        });
+      } catch (e) {
+        return [];
+      }
+    }
+
+    async function clearAllImportedFilesDB() {
+      try {
+        const db = await openFilesDB();
+        if (!db) return;
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).clear();
+      } catch (e) {}
+    }
+
+    function loadSavedStateObj() {
+      try {
+        const raw = localStorage.getItem(STATE_STORAGE_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function saveMapState(showNotify = false) {
+      if (isRestoringState) return;
+      try {
+        const prev = loadSavedStateObj() || {};
+        const center = map.getCenter();
+        const panelEl = document.getElementById('layerPanel');
+
+        const embedMaps = {};
+        EMBED_MAPS.forEach(item => {
+          embedMaps[item.id] = { active: !!item.active, opacity: item.opacity ?? 100 };
+        });
+
+        const presetKmz = Object.assign({}, prev.presetKmz || {});
+        PRESET_KMZ_MAPS.forEach(item => {
+          const prevSub = (presetKmz[item.id] && presetKmz[item.id].subLayers) || {};
+          const subLayers = Object.assign({}, prevSub);
+          if (item.loaded && item.subLayers && item.subLayers.length > 0) {
+            item.subLayers.forEach(sub => { subLayers[sub.name] = !!sub.visible; });
+          }
+          presetKmz[item.id] = {
+            visible: !!item.visible,
+            collapsed: !!item.collapsed,
+            opacity: item.opacity ?? 85,
+            subLayers
+          };
+        });
+
+        const fileStates = Object.assign({}, prev.fileStates || {});
+        dataLayers.forEach(item => {
+          const subLayers = {};
+          (item.subLayers || []).forEach(sub => { subLayers[sub.name] = !!sub.visible; });
+          fileStates[item.name] = {
+            visible: !!item.visible,
+            collapsed: !!item.collapsed,
+            opacity: item.opacity ?? 100,
+            subLayers
+          };
+        });
+
+        const state = {
+          view: { lat: center.lat, lng: center.lng, zoom: map.getZoom() },
+          isSatellite: !!isSatellite,
+          currentOpacity: Math.round(currentOpacity * 100),
+          layerPanel: {
+            open: panelEl.classList.contains('open'),
+            width: panelEl.style.width || '',
+            height: panelEl.style.height || ''
+          },
+          embedMaps,
+          presetKmz,
+          fileStates
+        };
+
+        localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(state));
+
+        if (showNotify) {
+          const titleEl = document.querySelector('#layerPanel .panel-title');
+          if (titleEl) {
+            const oldText = titleEl.textContent;
+            titleEl.textContent = '✓ Đã lưu trạng thái!';
+            setTimeout(() => { titleEl.textContent = oldText; }, 1400);
+          }
+        }
+      } catch (e) {
+        console.warn('Lỗi lưu trạng thái:', e);
+      }
+    }
+
+    // Áp dụng trạng thái ẩn/hiện lớp con đã lưu lần gần nhất cho 1 dataset/preset
+    function applySavedSubLayerStates(subLayers, savedEntry, opFloat) {
+      if (!savedEntry) return;
+      const savedSubs = savedEntry.subLayers || {};
+      const hasSavedSubs = Object.keys(savedSubs).length > 0;
+      subLayers.forEach(sub => {
+        if (hasSavedSubs && Object.prototype.hasOwnProperty.call(savedSubs, sub.name)) {
+          sub.visible = !!savedSubs[sub.name];
+        } else if (savedEntry.visible === false) {
+          sub.visible = false;
+        }
+        if (sub.visible) {
+          if (!map.hasLayer(sub.layer)) sub.layer.addTo(map);
+        } else {
+          if (map.hasLayer(sub.layer)) map.removeLayer(sub.layer);
+        }
+        if (sub.layer && sub.layer.setStyle) {
+          sub.layer.setStyle({ opacity: opFloat, fillOpacity: opFloat * 0.4 });
+        }
+      });
+    }
+
+    async function resetSavedState() {
+      if (!confirm('Xóa toàn bộ trạng thái lớp & file đã lưu tự động để về mặc định?')) return;
+      try { localStorage.removeItem(STATE_STORAGE_KEY); } catch (e) {}
+      await clearAllImportedFilesDB();
+      window.location.reload();
+    }
+
+    async function restoreSavedState() {
+      const saved = loadSavedStateObj();
+      isRestoringState = true;
+
+      try {
+        if (saved) {
+          // 1. Khôi phục vị trí & mức zoom bản đồ
+          if (saved.view && typeof saved.view.lat === 'number' && typeof saved.view.lng === 'number') {
+            map.setView([saved.view.lat, saved.view.lng], saved.view.zoom || 13, { animate: false });
+          }
+
+          // 2. Khôi phục nền Vệ tinh / Đường
+          if (typeof saved.isSatellite === 'boolean' && saved.isSatellite !== isSatellite) {
+            const icon = document.getElementById('layerIcon');
+            const lbl = document.getElementById('layerLbl');
+            if (!saved.isSatellite) {
+              map.removeLayer(googleSatellite);
+              googleStreets.addTo(map);
+              icon.textContent = '🛰️';
+              lbl.textContent = 'Vệ tinh';
+            } else {
+              map.removeLayer(googleStreets);
+              googleSatellite.addTo(map);
+              icon.textContent = '🗺️';
+              lbl.textContent = 'Đường';
+            }
+            isSatellite = saved.isSatellite;
+          }
+
+          // 3. Khôi phục thanh đậm/nhạt tổng
+          if (typeof saved.currentOpacity === 'number') {
+            currentOpacity = saved.currentOpacity / 100;
+            const sl = document.getElementById('opacitySlider');
+            const vl = document.getElementById('opacityValue');
+            if (sl) sl.value = saved.currentOpacity;
+            if (vl) vl.textContent = saved.currentOpacity + '%';
+          }
+
+          // 4. Khôi phục trạng thái bản đồ nền My Maps
+          if (saved.embedMaps) {
+            EMBED_MAPS.forEach(item => {
+              const st = saved.embedMaps[item.id];
+              if (st) {
+                item.active = !!st.active;
+                item.opacity = st.opacity ?? 100;
+              }
+            });
+          }
+
+          // 5. Khôi phục kích thước & trạng thái đóng/mở bảng lớp
+          if (saved.layerPanel) {
+            const panelEl = document.getElementById('layerPanel');
+            if (saved.layerPanel.width) panelEl.style.width = saved.layerPanel.width;
+            if (saved.layerPanel.height) panelEl.style.height = saved.layerPanel.height;
+          }
+        }
+
+        initEmbedMaps();
+
+        // 6. Tự động nạp lại các lớp KMZ có sẵn nếu lần trước đang bật
+        if (saved && saved.presetKmz) {
+          for (const item of PRESET_KMZ_MAPS) {
+            const st = saved.presetKmz[item.id];
+            if (st) {
+              item.opacity = st.opacity ?? item.opacity;
+              item.collapsed = !!st.collapsed;
+              if (st.visible) {
+                await togglePresetKmz(item.id, true, { skipFitBounds: true, savedEntry: st });
+              }
+            }
+          }
+        }
+
+        // 7. Tự động import lại các file người dùng đã nạp trước đó từ IndexedDB
+        const savedFiles = await getAllImportedFilesFromDB();
+        for (const rec of savedFiles) {
+          const st = saved && saved.fileStates ? saved.fileStates[rec.key] : null;
+          const opVal = st && typeof st.opacity === 'number' ? st.opacity : Math.round(currentOpacity * 100);
+          const opFloat = opVal / 100;
+          let parsed = null;
+
+          try {
+            if (rec.ext === '.kmz') {
+              const zip = await JSZip.loadAsync(rec.data);
+              const kmlName = Object.keys(zip.files).find(n => !zip.files[n].dir && n.toLowerCase().endsWith('.kml'));
+              if (kmlName) {
+                const kmlText = await zip.files[kmlName].async('text');
+                const kmlDom = new DOMParser().parseFromString(kmlText, 'text/xml');
+                parsed = buildSubLayersFromKmlDom(kmlDom, opFloat);
+              }
+            } else if (rec.ext === '.kml') {
+              const kmlDom = new DOMParser().parseFromString(rec.data, 'text/xml');
+              parsed = buildSubLayersFromKmlDom(kmlDom, opFloat);
+            } else if (rec.ext === '.dxf') {
+              parsed = buildSubLayersFromDxfText(rec.data, opFloat);
+            } else if (rec.ext === '.geojson' || rec.ext === '.json') {
+              parsed = buildSubLayersFromGeoJson(JSON.parse(rec.data), opFloat);
+            }
+
+            if (parsed && parsed.subLayers && parsed.subLayers.length > 0) {
+              if (st) applySavedSubLayerStates(parsed.subLayers, st, opFloat);
+              const id = 'file_' + (layerIdCounter++);
+              dataLayers.push({
+                id,
+                name: rec.key,
+                visible: st ? parsed.subLayers.some(s => s.visible) : true,
+                collapsed: st ? !!st.collapsed : false,
+                opacity: opVal,
+                bounds: parsed.bounds,
+                subLayers: parsed.subLayers
+              });
+            }
+          } catch (err) {
+            console.warn('Không thể khôi phục file:', rec.fileName, err);
+          }
+        }
+
+        renderLayerPanel();
+        if (saved && saved.layerPanel && typeof saved.layerPanel.open === 'boolean') {
+          toggleLayerPanel(saved.layerPanel.open);
+        } else {
+          toggleLayerPanel(true);
+        }
+      } finally {
+        isRestoringState = false;
+      }
+    }
+
+    map.on('moveend', () => saveMapState());
+
+    // Khởi tạo bản đồ & tự động khôi phục trạng thái + file đã import lần gần nhất
+    restoreSavedState();
 
     // =========================================================
     // 6. TOÀN MÀN HÌNH (FULLSCREEN)
