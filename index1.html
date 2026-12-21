@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Bản đồ VN-2000 Gia Lai</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: Arial, Helvetica, sans-serif;
+    background: #111111;
+  }
+
+  /* Khung bản đồ full màn hình máy tính & mọi dòng điện thoại */
+  .map-container {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+  }
+
+  #map {
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+    touch-action: none;
+  }
+
+  /* Lớp chứa bản đồ nền Google My Maps mặc định */
+  #embedMapsContainer {
+    position: absolute;
+    inset: 0;
+    z-index: 500;
+    pointer-events: none;
+  }
+
+  .embed-map-frame {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: none;
+    display: none;
+    pointer-events: auto;
+    background: transparent;
+    transition: opacity 0.15s ease;
+  }
+
+  .embed-map-frame.active {
+    display: block;
+  }
+
+  /* Chấm xanh GPS tỏa sóng */
+  .gps-dot-wrap { position: relative; width: 22px; height: 22px; }
+  .gps-dot-core {
+    position: absolute; top: 4px; left: 4px; width: 14px; height: 14px;
+    background: #1a73e8; border: 2.5px solid #ffffff; border-radius: 50%;
+    box-shadow: 0 0 6px rgba(0,0,0,0.45); z-index: 2;
+  }
+  .gps-dot-pulse {
+    position: absolute; top: 1px; left: 1px; width: 20px; height: 20px;
+    background: rgba(26,115,232,0.45); border-radius: 50%;
+    animation: gpsPulse 1.8s ease-out infinite; z-index: 1;
+  }
+  @keyframes gpsPulse {
+    0% { transform: scale(0.8); opacity: 0.9; }
+    100% { transform: scale(2.8); opacity: 0; }
+  }
+
+  /* Ô hiển thị tọa độ VN-2000 Gia Lai (góc dưới trái) */
+  .coord-box {
+    position: absolute;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    left: calc(10px + env(safe-area-inset-left));
+    z-index: 1000;
+    background: rgba(255, 255, 255, 0.94);
+    color: #202124;
+    padding: 5px 9px;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    font-size: 12px;
+    line-height: 1.35;
+    cursor: pointer;
+    user-select: none;
+    max-width: calc(100vw - 75px);
+  }
+  .coord-title {
+    font-size: 10px;
+    font-weight: bold;
+    color: #1a73e8;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .acc-badge {
+    display: inline-block;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 9px;
+    color: #ffffff;
+    font-weight: bold;
+  }
+  .coord-values {
+    font-family: Consolas, Monaco, monospace;
+    font-size: 12px;
+    font-weight: bold;
+    white-space: nowrap;
+  }
+  .coord-copied {
+    font-size: 10px;
+    color: #188038;
+    font-weight: bold;
+    display: none;
+  }
+
+  /* Cụm điều khiển nổi dọc bên phải */
+  .floating-controls {
+    position: absolute;
+    top: calc(10px + env(safe-area-inset-top));
+    right: calc(10px + env(safe-area-inset-right));
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    max-height: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .floating-controls::-webkit-scrollbar { display: none; }
+
+  .ctrl-btn {
+    width: 42px;
+    height: 42px;
+    flex-shrink: 0;
+    border: none;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.95);
+    color: #202124;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    line-height: 1;
+    user-select: none;
+    transition: background 0.15s, transform 0.1s;
+  }
+  .ctrl-btn:active { transform: scale(0.93); }
+  .ctrl-btn span.lbl {
+    font-size: 9px;
+    font-weight: bold;
+    margin-top: 2px;
+    color: #3c4043;
+  }
+  .ctrl-btn.active { background: #1a73e8; color: #ffffff; }
+  .ctrl-btn.active span.lbl { color: #ffffff; }
+  .ctrl-btn.gps-unlocked { background: #e8f0fe; color: #1a73e8; border: 2px solid #1a73e8; }
+  .ctrl-btn.gps-unlocked span.lbl { color: #1a73e8; }
+  .ctrl-btn.danger-active { background: #d93025; color: #ffffff; }
+  .ctrl-btn.danger-active span.lbl { color: #ffffff; }
+
+  /* Thanh trượt Đậm/Nhạt dọc */
+  .opacity-box {
+    width: 42px;
+    padding: 6px 0;
+    flex-shrink: 0;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.95);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .opacity-value {
+    font-size: 10px;
+    font-weight: bold;
+    color: #1a73e8;
+    user-select: none;
+  }
+  .slider-track-wrap {
+    width: 30px;
+    height: 95px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .opacity-slider {
+    width: 90px;
+    height: 22px;
+    transform: rotate(-90deg);
+    accent-color: #1a73e8;
+    cursor: pointer;
+  }
+  .opacity-icon {
+    font-size: 9px;
+    font-weight: bold;
+    color: #5f6368;
+    user-select: none;
+  }
+
+  /* Bảng quản lý lớp */
+  .layer-panel {
+    position: absolute;
+    top: calc(10px + env(safe-area-inset-top));
+    right: calc(58px + env(safe-area-inset-right));
+    width: 210px;
+    max-width: calc(100vw - 72px);
+    max-height: calc(100dvh - 30px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    background: rgba(255, 255, 255, 0.96);
+    border-radius: 10px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+    z-index: 1001;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .layer-panel.open { display: flex; }
+
+  .panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 8px;
+    background: #f1f3f4;
+    border-bottom: 1px solid #dadce0;
+    flex-shrink: 0;
+  }
+  .panel-title { font-size: 11px; font-weight: bold; color: #202124; }
+  .panel-close {
+    border: none; background: transparent; font-size: 13px;
+    font-weight: bold; color: #5f6368; cursor: pointer; padding: 0 4px;
+  }
+  .panel-body {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 6px;
+  }
+  .section-label {
+    font-size: 10px;
+    font-weight: bold;
+    color: #1a73e8;
+    text-transform: uppercase;
+    padding: 4px 2px 3px;
+  }
+  .map-group {
+    border: 1px solid #dadce0;
+    border-radius: 6px;
+    margin-bottom: 6px;
+    background: #ffffff;
+    overflow: hidden;
+  }
+  .embed-item, .file-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 7px;
+    font-size: 11px;
+    font-weight: bold;
+    color: #202124;
+    cursor: pointer;
+    border-bottom: 1px solid #f1f3f4;
+  }
+  .embed-item:last-child, .file-item:last-child { border-bottom: none; }
+  .embed-item.active-embed { background: #e8f0fe; color: #1a73e8; }
+  .embed-item span, .file-item span {
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mini-btn {
+    border: none; background: transparent; cursor: pointer;
+    font-size: 11px; padding: 1px 3px; border-radius: 3px;
+  }
+  .mini-btn:hover { background: #e8eaed; }
+  .empty-state {
+    text-align: center;
+    padding: 8px 4px;
+    font-size: 11px;
+    color: #5f6368;
+    line-height: 1.4;
+  }
+
+  /* Bảng công cụ Tìm X,Y & Đo đạc */
+  .tool-panel {
+    position: absolute;
+    top: calc(10px + env(safe-area-inset-top));
+    left: calc(52px + env(safe-area-inset-left));
+    z-index: 1002;
+    background: rgba(255, 255, 255, 0.96);
+    border-radius: 10px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+    width: 240px;
+    max-width: calc(100vw - 115px);
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .tool-panel.open { display: flex; }
+  .tool-body { padding: 8px; display: flex; flex-direction: column; gap: 7px; }
+  .input-group { display: flex; flex-direction: column; gap: 2px; }
+  .input-group label { font-size: 10px; font-weight: bold; color: #3c4043; }
+  .input-group input {
+    width: 100%; padding: 6px 8px; border: 1px solid #dadce0; border-radius: 6px;
+    font-size: 12px; font-family: Consolas, Monaco, monospace; outline: none;
+  }
+  .input-group input:focus { border-color: #1a73e8; }
+  .btn-row { display: flex; gap: 6px; }
+  .action-btn {
+    flex: 1; border: none; border-radius: 6px; padding: 6px 8px;
+    font-size: 11px; font-weight: bold; cursor: pointer;
+    background: #e8eaed; color: #202124;
+  }
+  .action-btn.primary, .action-btn.active-mode { background: #1a73e8; color: #ffffff; }
+  .action-btn.danger { background: #fce8e6; color: #d93025; }
+  .measure-result {
+    background: #f1f3f4; border-radius: 6px; padding: 6px 8px;
+    font-family: Consolas, Monaco, monospace; font-size: 12px;
+    font-weight: bold; color: #1a73e8; text-align: center;
+  }
+  .measure-hint { font-size: 10px; color: #5f6368; text-align: center; }
+
+  @media (max-width: 480px) {
+    .ctrl-btn { width: 38px; height: 38px; font-size: 15px; }
+    .opacity-box { width: 38px; }
+    .slider-track-wrap { height: 80px; }
+    .opacity-slider { width: 75px; }
+    .layer-panel { right: calc(52px + env(safe-area-inset-right)); width: 185px; }
+    .tool-panel { left: calc(8px + env(safe-area-inset-left)); top: calc(84px + env(safe-area-inset-top)); width: 220px; }
+    .coord-box { padding: 4px 7px; bottom: calc(6px + env(safe-area-inset-bottom)); left: calc(6px + env(safe-area-inset-left)); }
+    .coord-values { font-size: 11px; }
+  }
+</style>
+</head>
+<body>
+  <div class="map-container" id="mapContainer">
+    <div id="map"></div>
+
+    <!-- Lớp bản đồ Google My Maps mặc định -->
+    <div id="embedMapsContainer"></div>
+
+    <!-- Ô hiển thị tọa độ VN-2000 Gia Lai -->
+    <div class="coord-box" id="coordBox" onclick="copyCoords()" title="Bấm để sao chép tọa độ">
+      <div class="coord-title" id="coordTitle">VN-2000 Gia Lai (108°30' - 3°)</div>
+      <div class="coord-values" id="coordValues">X: --- | Y: ---</div>
+      <div class="coord-copied" id="coordCopied">✓ Đã sao chép!</div>
+    </div>
+
+    <!-- Bảng nhập tọa độ X, Y VN-2000 -->
+    <div class="tool-panel" id="gotoPanel">
+      <div class="panel-header">
+        <span class="panel-title">📍 Nhập tọa độ X, Y (VN-2000)</span>
+        <button type="button" class="panel-close" onclick="toggleGotoPanel(false)">✕</button>
+      </div>
+      <div class="tool-body">
+        <div class="input-group">
+          <label for="inputX">Tọa độ X (Bắc) — Có thể dán "X, Y"</label>
+          <input type="text" id="inputX" inputmode="decimal" placeholder="VD: 1545678.123">
+        </div>
+        <div class="input-group">
+          <label for="inputY">Tọa độ Y (Đông)</label>
+          <input type="text" id="inputY" inputmode="decimal" placeholder="VD: 452345.678">
+        </div>
+        <div class="btn-row">
+          <button type="button" class="action-btn primary" onclick="goToVN2000()">Nhảy tới điểm</button>
+          <button type="button" class="action-btn danger" onclick="clearGotoMarker()">Xóa ghim</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bảng đo khoảng cách / diện tích -->
+    <div class="tool-panel" id="measurePanel">
+      <div class="panel-header">
+        <span class="panel-title">📏 Đo khoảng cách / diện tích</span>
+        <button type="button" class="panel-close" onclick="toggleMeasurePanel(false)">✕</button>
+      </div>
+      <div class="tool-body">
+        <div class="btn-row">
+          <button type="button" class="action-btn active-mode" id="modeDistBtn" onclick="setMeasureMode('distance')">Khoảng cách</button>
+          <button type="button" class="action-btn" id="modeAreaBtn" onclick="setMeasureMode('area')">Diện tích</button>
+        </div>
+        <div class="measure-result" id="measureResult">0.00 m</div>
+        <div class="measure-hint">Chạm / nhấp trực tiếp lên bản đồ để đo</div>
+        <div class="btn-row">
+          <button type="button" class="action-btn" onclick="undoMeasurePoint()">↩ Hoàn tác</button>
+          <button type="button" class="action-btn danger" onclick="clearMeasure()">✕ Xóa</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bảng quản lý lớp bản đồ -->
+    <div class="layer-panel" id="layerPanel">
+      <div class="panel-header">
+        <span class="panel-title">🗂️ Lớp bản đồ</span>
+        <button type="button" class="panel-close" onclick="toggleLayerPanel(false)">✕</button>
+      </div>
+      <div class="panel-body" id="layerList"></div>
+    </div>
+
+    <!-- Cụm điều khiển nổi dọc bên phải -->
+    <div class="floating-controls" id="floatingControls">
+      <button type="button" class="ctrl-btn" id="fullBtn" onclick="toggleFullscreen()" title="Toàn màn hình">
+        <span id="fullIcon">⛶</span>
+        <span class="lbl" id="fullLbl">Full</span>
+      </button>
+
+      <button type="button" class="ctrl-btn" id="gpsBtn" onclick="centerOnGPS()" title="Định vị GPS hiện tại">
+        <span>📡</span>
+        <span class="lbl" id="gpsLbl">GPS</span>
+      </button>
+
+      <button type="button" class="ctrl-btn" id="gotoBtn" onclick="toggleGotoPanel()" title="Nhập tọa độ X, Y VN-2000">
+        <span>📍</span>
+        <span class="lbl">Tìm X,Y</span>
+      </button>
+
+      <button type="button" class="ctrl-btn" id="measureBtn" onclick="toggleMeasurePanel()" title="Đo khoảng cách / diện tích">
+        <span>📏</span>
+        <span class="lbl">Đo</span>
+      </button>
+
+      <button type="button" class="ctrl-btn" id="panelBtn" onclick="toggleLayerPanel()" title="Quản lý lớp bản đồ">
+        <span>🗂️</span>
+        <span class="lbl">Lớp</span>
+      </button>
+
+      <button type="button" class="ctrl-btn" id="layerBtn" onclick="toggleBaseMap()" title="Đổi nền Vệ tinh / Đường">
+        <span id="layerIcon">🗺️</span>
+        <span class="lbl" id="layerLbl">Đường</span>
+      </button>
+
+      <label class="ctrl-btn" for="fileInput" title="Mở file KMZ, KML, GeoJSON">
+        <span>📂</span>
+        <span class="lbl">File</span>
+      </label>
+      <input type="file" id="fileInput" accept=".kmz,.kml,.geojson,.json" multiple style="display:none" onchange="handleFileUpload(event)">
+
+      <div class="opacity-box" title="Chỉnh độ đậm/nhạt dữ liệu bản đồ">
+        <span class="opacity-value" id="opacityValue">100%</span>
+        <div class="slider-track-wrap">
+          <input type="range" id="opacitySlider" class="opacity-slider" min="10" max="100" value="100" oninput="updateOpacity(this.value)">
+        </div>
+        <span class="opacity-icon">Đậm</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/togeojson/0.16.0/togeojson.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.2/proj4.js"></script>
+
+  <script>
+    // =========================================================
+    // BẢO MẬT: KHÓA TRUY CẬP TRỰC TIẾP & CHỐNG TẢI TRANG (GL2026)
+    // =========================================================
+    const SECRET_KEY = "GL2026";
+
+    (function checkAccess() {
+      const isInIframe = window.self !== window.top;
+      const params = new URLSearchParams(window.location.search);
+      const key = params.get("key") || window.location.hash.replace("#", "");
+      let isUnlocked = false;
+      try {
+        isUnlocked = sessionStorage.getItem("vn2000_auth") === SECRET_KEY;
+      } catch (e) {}
+
+      // Tự động mở khi nhúng trong Google Sites (iframe) hoặc có mã ?key=GL2026
+      if (isInIframe || key === SECRET_KEY) {
+        try { sessionStorage.setItem("vn2000_auth", SECRET_KEY); } catch (e) {}
+      } else if (!isUnlocked) {
+        document.body.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:center;height:100vh;background:#111;color:#fff;font-family:Arial,sans-serif;text-align:center;padding:20px;">
+            <div>
+              <h2 style="color:#ff3b30;margin-bottom:8px;">🔒 Truy cập bị từ chối</h2>
+              <p style="font-size:14px;color:#ccc;">Vui lòng mở bản đồ thông qua trang Google Sites chính thức.</p>
+            </div>
+          </div>`;
+        throw new Error("Unauthorized access");
+      }
+
+      // Ẩn ?key=GL2026 khỏi thanh địa chỉ sau khi xác thực
+      if (!isInIframe && window.history && window.history.replaceState) {
+        try {
+          window.history.replaceState({}, document.title, window.location.pathname);
+        } catch (e) {}
+      }
+
+      // Chặn chuột phải và phím tắt tải trang / xem mã nguồn
+      document.addEventListener("contextmenu", e => e.preventDefault());
+      document.addEventListener("keydown", e => {
+        if (
+          e.key === "F12" ||
+          (e.ctrlKey && ["s", "u", "S", "U"].includes(e.key)) ||
+          (e.ctrlKey && e.shiftKey && ["i", "I", "j", "J", "c", "C"].includes(e.key))
+        ) {
+          e.preventDefault();
+        }
+      });
+    })();
+
+    // =========================================================
+    // CẤU HÌNH BẢN ĐỒ GOOGLE MY MAPS MẶC ĐỊNH
+    // =========================================================
+    const EMBED_MAPS = [
+      {
+        id: "embed_default",
+        name: "Bản đồ My Maps (Mặc định)",
+        url: "https://www.google.com/maps/d/u/0/embed?mid=1rQYXM2xC3wqVCWdebOdbFZb_B6zPBIk&hl=vi&ehbc=2E312F&ll=13.978875144906707,108.0500127841956&z=13",
+        active: true
+      }
+    ];
+
+    // Hệ tọa độ VN-2000 tỉnh Gia Lai (Kinh tuyến trục 108°30', múi 3°, k0 = 0.9999)
+    const VN2000_GIALAI = "+proj=tmerc +lat_0=0 +lon_0=108.5 +k=0.9999 +x_0=500000 +y_0=0 +ellps=WGS84 +towgs84=-191.90441429,-39.30318279,-111.45032835,0.00928836,-0.01975479,0.00427372,0.252906278 +units=m +no_defs";
+    const isMobileDevice = window.matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+    // Khởi tạo bản đồ Leaflet (hỗ trợ đầy đủ phóng to/thu nhỏ bằng 2 ngón tay)
+    const map = L.map('map', {
+      zoomControl: true,
+      preferCanvas: true,
+      touchZoom: true,
+      bounceAtZoomLimits: false
+    }).setView([13.978875144906707, 108.0500127841956], 13);
+
+    ['floatingControls', 'layerPanel', 'coordBox', 'gotoPanel', 'measurePanel'].forEach(id => {
+      const el = document.getElementById(id);
+      L.DomEvent.disableClickPropagation(el);
+      L.DomEvent.disableScrollPropagation(el);
+    });
+
+    const googleSatellite = L.tileLayer('https://{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+      maxZoom: 21,
+      subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
+      attribution: '© Google Maps'
+    }).addTo(map);
+
+    const googleStreets = L.tileLayer('https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+      maxZoom: 21,
+      subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
+      attribution: '© Google Maps'
+    });
+
+    let isSatellite = true;
+    let currentOpacity = 1.0;
+    let dataLayers = [];
+    let layerIdCounter = 1;
+
+    // =========================================================
+    // QUẢN LÝ BẢN ĐỒ MY MAPS MẶC ĐỊNH
+    // =========================================================
+    const embedContainer = document.getElementById('embedMapsContainer');
+
+    function initEmbedMaps() {
+      embedContainer.innerHTML = '';
+      EMBED_MAPS.forEach(item => {
+        const iframe = document.createElement('iframe');
+        iframe.id = 'frame_' + item.id;
+        iframe.className = 'embed-map-frame' + (item.active ? ' active' : '');
+        iframe.src = item.url;
+        iframe.style.opacity = currentOpacity;
+        iframe.allowFullscreen = true;
+        embedContainer.appendChild(iframe);
+      });
+    }
+
+    function toggleEmbedMap(embedId, checked) {
+      EMBED_MAPS.forEach(item => {
+        const frame = document.getElementById('frame_' + item.id);
+        if (item.id === embedId) {
+          item.active = checked;
+        } else if (checked) {
+          item.active = false;
+        }
+        if (frame) {
+          frame.classList.toggle('active', item.active);
+          frame.style.opacity = currentOpacity;
+        }
+      });
+      renderLayerPanel();
+    }
+
+    function toggleBaseMap() {
+      toggleEmbedMap('', false);
+      const icon = document.getElementById('layerIcon');
+      const lbl = document.getElementById('layerLbl');
+      if (isSatellite) {
+        map.removeLayer(googleSatellite);
+        googleStreets.addTo(map);
+        icon.textContent = '🛰️';
+        lbl.textContent = 'Vệ tinh';
+      } else {
+        map.removeLayer(googleStreets);
+        googleSatellite.addTo(map);
+        icon.textContent = '🗺️';
+        lbl.textContent = 'Đường';
+      }
+      isSatellite = !isSatellite;
+    }
+
+    function toggleLayerPanel(forceState) {
+      const panel = document.getElementById('layerPanel');
+      const btn = document.getElementById('panelBtn');
+      const isOpen = typeof forceState === 'boolean' ? forceState : !panel.classList.contains('open');
+      panel.classList.toggle('open', isOpen);
+      btn.classList.toggle('active', isOpen);
+    }
+
+    // =========================================================
+    // 1. TỌA ĐỘ VN-2000 GIA LAI (PC: CHUỘT | MOBILE: GPS)
+    // =========================================================
+    let lastCoordText = "";
+    const coordTitleEl = document.getElementById('coordTitle');
+    const coordValuesEl = document.getElementById('coordValues');
+    const coordCopiedEl = document.getElementById('coordCopied');
+
+    function updateVN2000Display(latlng, accuracyMeters = null) {
+      if (!latlng) return;
+      const [easting, northing] = proj4('EPSG:4326', VN2000_GIALAI, [latlng.lng, latlng.lat]);
+      const xStr = northing.toFixed(3);
+      const yStr = easting.toFixed(3);
+      lastCoordText = `X: ${xStr}, Y: ${yStr}`;
+      coordValuesEl.textContent = `X: ${xStr} | Y: ${yStr}`;
+
+      if (isMobileDevice && accuracyMeters !== null) {
+        const acc = Math.round(accuracyMeters);
+        const color = acc <= 8 ? '#188038' : (acc <= 20 ? '#e37400' : '#d93025');
+        coordTitleEl.innerHTML = `VN-2000 Gia Lai <span class="acc-badge" style="background:${color}">GPS ±${acc}m</span>`;
+      }
+    }
+
+    if (isMobileDevice) {
+      coordTitleEl.textContent = "VN-2000 Gia Lai (Đang dò GPS...)";
+      coordValuesEl.textContent = "Bấm 📡 GPS để định vị";
+    } else {
+      map.on('mousemove', e => updateVN2000Display(e.latlng));
+      map.on('click', e => updateVN2000Display(e.latlng));
+      updateVN2000Display(map.getCenter());
+    }
+
+    function copyCoords() {
+      if (!lastCoordText || !navigator.clipboard) return;
+      navigator.clipboard.writeText(lastCoordText).then(() => {
+        coordCopiedEl.style.display = 'block';
+        setTimeout(() => { coordCopiedEl.style.display = 'none'; }, 1500);
+      });
+    }
+
+    // =========================================================
+    // 2. ĐỊNH VỊ GPS HIỆN TẠI
+    // =========================================================
+    let gpsWatchId = null;
+    let gpsMarker = null;
+    let gpsCircle = null;
+    let gpsFollow = true;
+    let gpsFirstFix = true;
+    let lastGpsLatLng = null;
+
+    const gpsIcon = L.divIcon({
+      className: '',
+      html: '<div class="gps-dot-wrap"><div class="gps-dot-pulse"></div><div class="gps-dot-core"></div></div>',
+      iconSize: [22, 22],
+      iconAnchor: [11, 11]
+    });
+
+    function updateGpsBtnUI() {
+      const gpsBtn = document.getElementById('gpsBtn');
+      const gpsLbl = document.getElementById('gpsLbl');
+      gpsBtn.classList.remove('active', 'gps-unlocked');
+      if (gpsWatchId === null) {
+        gpsLbl.textContent = 'GPS';
+      } else if (gpsFollow) {
+        gpsBtn.classList.add('active');
+        gpsLbl.textContent = 'Bám';
+      } else {
+        gpsBtn.classList.add('gps-unlocked');
+        gpsLbl.textContent = 'Về tâm';
+      }
+    }
+
+    map.on('dragstart', () => {
+      if (gpsWatchId !== null && gpsFollow) {
+        gpsFollow = false;
+        updateGpsBtnUI();
+      }
+    });
+
+    function startGPS() {
+      if (!navigator.geolocation) return;
+      if (gpsWatchId !== null) return;
+
+      gpsWatchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          const latlng = L.latLng(pos.coords.latitude, pos.coords.longitude);
+          const acc = pos.coords.accuracy || 15;
+          lastGpsLatLng = latlng;
+
+          const [easting, northing] = proj4('EPSG:4326', VN2000_GIALAI, [latlng.lng, latlng.lat]);
+          const popupHtml = `<b>Vị trí GPS hiện tại</b><br>X: ${northing.toFixed(3)}<br>Y: ${easting.toFixed(3)}<br><small>Sai số: ±${Math.round(acc)}m</small>`;
+
+          if (!gpsMarker) {
+            gpsMarker = L.marker(latlng, { icon: gpsIcon, zIndexOffset: 1000 }).addTo(map).bindPopup(popupHtml);
+          } else {
+            gpsMarker.setLatLng(latlng).setPopupContent(popupHtml);
+          }
+
+          if (!gpsCircle) {
+            gpsCircle = L.circle(latlng, {
+              radius: acc, color: '#1a73e8', weight: 1, fillColor: '#1a73e8', fillOpacity: 0.14, interactive: false
+            }).addTo(map);
+          } else {
+            gpsCircle.setLatLng(latlng).setRadius(acc);
+          }
+
+          if (gpsFirstFix) {
+            map.setView(latlng, Math.max(map.getZoom(), 17), { animate: true });
+            gpsFirstFix = false;
+          } else if (gpsFollow) {
+            map.panTo(latlng, { animate: true });
+          }
+
+          if (isMobileDevice) updateVN2000Display(latlng, acc);
+        },
+        (err) => {
+          if (err.code === 1 && isMobileDevice) {
+            coordTitleEl.innerHTML = `VN-2000 Gia Lai <span class="acc-badge" style="background:#d93025">Chưa cấp quyền</span>`;
+            coordValuesEl.textContent = "Bật Vị trí máy & bấm 📡 GPS";
+          }
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 2000 }
+      );
+      updateGpsBtnUI();
+    }
+
+    function centerOnGPS() {
+      if (!navigator.geolocation) {
+        alert("Trình duyệt không hỗ trợ định vị GPS.");
+        return;
+      }
+      toggleEmbedMap('', false);
+      gpsFollow = true;
+      if (gpsWatchId === null) {
+        gpsFirstFix = true;
+        startGPS();
+      } else if (lastGpsLatLng) {
+        map.setView(lastGpsLatLng, Math.max(map.getZoom(), 17), { animate: true });
+      }
+      updateGpsBtnUI();
+    }
+
+    if (isMobileDevice) startGPS();
+
+    // =========================================================
+    // 3. NHẬP TỌA ĐỘ X, Y VN-2000 NHẢY TỚI ĐIỂM
+    // =========================================================
+    let gotoMarker = null;
+    const inputXEl = document.getElementById('inputX');
+    const inputYEl = document.getElementById('inputY');
+
+    inputXEl.addEventListener('paste', (e) => {
+      const text = (e.clipboardData || window.clipboardData).getData('text');
+      const nums = text.match(/\d+(?:[.,]\d+)?/g);
+      if (nums && nums.length >= 2) {
+        e.preventDefault();
+        inputXEl.value = nums[0].replace(',', '.');
+        inputYEl.value = nums[1].replace(',', '.');
+      }
+    });
+
+    function toggleGotoPanel(forceState) {
+      const panel = document.getElementById('gotoPanel');
+      const btn = document.getElementById('gotoBtn');
+      const isOpen = typeof forceState === 'boolean' ? forceState : !panel.classList.contains('open');
+      if (isOpen) {
+        toggleMeasurePanel(false);
+        toggleEmbedMap('', false);
+      }
+      panel.classList.toggle('open', isOpen);
+      btn.classList.toggle('active', isOpen);
+      if (isOpen) setTimeout(() => inputXEl.focus(), 50);
+    }
+
+    function goToVN2000() {
+      const x = parseFloat(inputXEl.value.trim().replace(',', '.'));
+      const y = parseFloat(inputYEl.value.trim().replace(',', '.'));
+      if (isNaN(x) || isNaN(y)) {
+        alert("Vui lòng nhập đúng định dạng số cho tọa độ X và Y.");
+        return;
+      }
+      const [lng, lat] = proj4(VN2000_GIALAI, 'EPSG:4326', [y, x]);
+      if (isNaN(lat) || isNaN(lng)) return;
+
+      const latlng = L.latLng(lat, lng);
+      if (gotoMarker) map.removeLayer(gotoMarker);
+      gotoMarker = L.marker(latlng).addTo(map).bindPopup(
+        `<b>Điểm VN-2000 Gia Lai</b><br>X: ${x.toFixed(3)}<br>Y: ${y.toFixed(3)}`
+      ).openPopup();
+      map.setView(latlng, Math.max(map.getZoom(), 17));
+    }
+
+    function clearGotoMarker() {
+      if (gotoMarker) { map.removeLayer(gotoMarker); gotoMarker = null; }
+      inputXEl.value = '';
+      inputYEl.value = '';
+    }
+
+    // =========================================================
+    // 4. ĐO KHOẢNG CÁCH & TÍNH DIỆN TÍCH (MẶT PHẲNG VN-2000)
+    // =========================================================
+    let isMeasuring = false;
+    let measureMode = 'distance';
+    let measurePoints = [];
+    const measureLayerGroup = L.layerGroup().addTo(map);
+
+    function toggleMeasurePanel(forceState) {
+      const panel = document.getElementById('measurePanel');
+      const btn = document.getElementById('measureBtn');
+      const isOpen = typeof forceState === 'boolean' ? forceState : !panel.classList.contains('open');
+      if (isOpen) {
+        toggleGotoPanel(false);
+        toggleEmbedMap('', false);
+      }
+      panel.classList.toggle('open', isOpen);
+      btn.classList.toggle('active', isOpen);
+      isMeasuring = isOpen;
+      map.getContainer().style.cursor = isMeasuring ? 'crosshair' : '';
+    }
+
+    function setMeasureMode(mode) {
+      measureMode = mode;
+      document.getElementById('modeDistBtn').classList.toggle('active-mode', mode === 'distance');
+      document.getElementById('modeAreaBtn').classList.toggle('active-mode', mode === 'area');
+      renderMeasure();
+    }
+
+    function undoMeasurePoint() {
+      if (measurePoints.length > 0) { measurePoints.pop(); renderMeasure(); }
+    }
+
+    function clearMeasure() {
+      measurePoints = [];
+      renderMeasure();
+    }
+
+    map.on('click', (e) => {
+      if (!isMeasuring) return;
+      measurePoints.push(e.latlng);
+      renderMeasure();
+    });
+
+    function renderMeasure() {
+      measureLayerGroup.clearLayers();
+      const resultEl = document.getElementById('measureResult');
+      if (measurePoints.length === 0) {
+        resultEl.textContent = measureMode === 'distance' ? '0.00 m' : '0.00 m²';
+        return;
+      }
+
+      measurePoints.forEach(pt => {
+        L.circleMarker(pt, {
+          radius: 5, color: '#ffffff', weight: 2, fillColor: '#d93025', fillOpacity: 1
+        }).addTo(measureLayerGroup);
+      });
+
+      const vnPts = measurePoints.map(pt => proj4('EPSG:4326', VN2000_GIALAI, [pt.lng, pt.lat]));
+
+      if (measureMode === 'distance') {
+        if (measurePoints.length >= 2) {
+          L.polyline(measurePoints, { color: '#d93025', weight: 3, dashArray: '6, 4' }).addTo(measureLayerGroup);
+          let totalDist = 0;
+          for (let i = 1; i < vnPts.length; i++) {
+            totalDist += Math.hypot(vnPts[i][0] - vnPts[i - 1][0], vnPts[i][1] - vnPts[i - 1][1]);
+          }
+          resultEl.textContent = totalDist >= 1000
+            ? `${(totalDist / 1000).toFixed(3)} km (${totalDist.toFixed(2)} m)`
+            : `${totalDist.toFixed(2)} m`;
+        } else {
+          resultEl.textContent = '0.00 m';
+        }
+      } else {
+        if (measurePoints.length >= 3) {
+          L.polygon(measurePoints, {
+            color: '#d93025', weight: 2.5, fillColor: '#ff9500', fillOpacity: 0.3
+          }).addTo(measureLayerGroup);
+          let area = 0;
+          for (let i = 0; i < vnPts.length; i++) {
+            const j = (i + 1) % vnPts.length;
+            area += vnPts[i][0] * vnPts[j][1] - vnPts[j][0] * vnPts[i][1];
+          }
+          area = Math.abs(area) / 2;
+          resultEl.textContent = area >= 10000
+            ? `${(area / 10000).toFixed(4)} ha (${area.toFixed(1)} m²)`
+            : `${area.toFixed(2)} m²`;
+        } else if (measurePoints.length === 2) {
+          L.polyline(measurePoints, { color: '#d93025', weight: 2.5, dashArray: '6, 4' }).addTo(measureLayerGroup);
+          resultEl.textContent = 'Cần ít nhất 3 điểm';
+        } else {
+          resultEl.textContent = '0.00 m²';
+        }
+      }
+    }
+
+    // =========================================================
+    // 5. MỞ FILE KMZ / KML / GEOJSON & CHỈNH ĐẬM / NHẠT
+    // =========================================================
+    function addGeoJsonData(name, geojson) {
+      const layer = L.geoJSON(geojson, {
+        style: f => ({
+          color: (f.properties && f.properties.stroke) || '#ff3b30',
+          weight: (f.properties && f.properties['stroke-width']) || 2,
+          opacity: currentOpacity,
+          fillColor: (f.properties && f.properties.fill) || '#ff9500',
+          fillOpacity: currentOpacity * 0.4
+        }),
+        onEachFeature: (f, l) => {
+          if (f.properties && (f.properties.name || f.properties.description)) {
+            l.bindPopup(`<b>${f.properties.name || ''}</b><br>${f.properties.description || ''}`);
+          }
+        }
+      }).addTo(map);
+
+      const id = 'file_' + (layerIdCounter++);
+      dataLayers.push({ id, name, visible: true, layer });
+      const b = layer.getBounds();
+      if (b.isValid()) map.fitBounds(b, { padding: [20, 20] });
+      renderLayerPanel();
+    }
+
+    async function handleFileUpload(event) {
+      toggleEmbedMap('', false);
+      for (const file of Array.from(event.target.files)) {
+        const lower = file.name.toLowerCase();
+        if (lower.endsWith('.kmz')) {
+          const zip = await JSZip.loadAsync(await file.arrayBuffer());
+          const kmlName = Object.keys(zip.files).find(n => n.toLowerCase().endsWith('.kml'));
+          if (kmlName) {
+            const kmlText = await zip.files[kmlName].async('text');
+            const geojson = toGeoJSON.kml(new DOMParser().parseFromString(kmlText, 'text/xml'));
+            addGeoJsonData(file.name, geojson);
+          }
+        } else if (lower.endsWith('.kml')) {
+          const kmlText = await file.text();
+          const geojson = toGeoJSON.kml(new DOMParser().parseFromString(kmlText, 'text/xml'));
+          addGeoJsonData(file.name, geojson);
+        } else if (lower.endsWith('.geojson') || lower.endsWith('.json')) {
+          addGeoJsonData(file.name, JSON.parse(await file.text()));
+        }
+      }
+      event.target.value = '';
+    }
+
+    function toggleDataLayer(id, checked) {
+      const item = dataLayers.find(d => d.id === id);
+      if (!item) return;
+      item.visible = checked;
+      if (checked) {
+        toggleEmbedMap('', false);
+        if (!map.hasLayer(item.layer)) item.layer.addTo(map);
+      } else {
+        if (map.hasLayer(item.layer)) map.removeLayer(item.layer);
+      }
+      renderLayerPanel();
+    }
+
+    function removeDataLayer(id) {
+      const idx = dataLayers.findIndex(d => d.id === id);
+      if (idx === -1) return;
+      if (map.hasLayer(dataLayers[idx].layer)) map.removeLayer(dataLayers[idx].layer);
+      dataLayers.splice(idx, 1);
+      renderLayerPanel();
+    }
+
+    function renderLayerPanel() {
+      const listEl = document.getElementById('layerList');
+      let html = `<div class="section-label">🌐 Bản đồ nền (My Maps)</div><div class="map-group">`;
+      html += EMBED_MAPS.map(item => `
+        <label class="embed-item ${item.active ? 'active-embed' : ''}" title="${item.name}">
+          <input type="checkbox" ${item.active ? 'checked' : ''} onchange="toggleEmbedMap('${item.id}', this.checked)">
+          <span>${item.name}</span>
+        </label>
+      `).join('') + `</div>`;
+
+      html += `<div class="section-label">📂 Lớp dữ liệu tải lên</div>`;
+      if (dataLayers.length === 0) {
+        html += `<div class="empty-state">Chưa có file.<br>Bấm <b>📂 File</b> để thêm KMZ / KML.</div>`;
+      } else {
+        html += `<div class="map-group">` + dataLayers.map(item => `
+          <div class="file-item">
+            <input type="checkbox" ${item.visible ? 'checked' : ''} onchange="toggleDataLayer('${item.id}', this.checked)">
+            <span title="${item.name}">${item.name}</span>
+            <button type="button" class="mini-btn" onclick="removeDataLayer('${item.id}')" title="Xóa">✕</button>
+          </div>
+        `).join('') + `</div>`;
+      }
+      listEl.innerHTML = html;
+    }
+
+    function updateOpacity(val) {
+      document.getElementById('opacityValue').textContent = val + '%';
+      currentOpacity = val / 100;
+
+      // Chỉnh đậm/nhạt cho cả bản đồ Google My Maps mặc định
+      EMBED_MAPS.forEach(item => {
+        const frame = document.getElementById('frame_' + item.id);
+        if (frame) frame.style.opacity = currentOpacity;
+      });
+
+      // Chỉnh đậm/nhạt cho các lớp dữ liệu KMZ/KML tải lên
+      dataLayers.forEach(item => {
+        if (item.layer.setStyle) {
+          item.layer.setStyle({ opacity: currentOpacity, fillOpacity: currentOpacity * 0.4 });
+        }
+      });
+    }
+
+    // Khởi tạo bản đồ mặc định & bảng lớp
+    initEmbedMaps();
+    renderLayerPanel();
+
+    // =========================================================
+    // 6. TOÀN MÀN HÌNH (FULLSCREEN)
+    // =========================================================
+    const container = document.getElementById('mapContainer');
+    const fullBtn = document.getElementById('fullBtn');
+    const fullIcon = document.getElementById('fullIcon');
+    const fullLbl = document.getElementById('fullLbl');
+
+    function toggleFullscreen() {
+      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      if (fsEl) {
+        (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      } else {
+        const req = container.requestFullscreen || container.webkitRequestFullscreen;
+        if (req) req.call(container);
+      }
+    }
+
+    function syncFsUI() {
+      const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+      fullBtn.classList.toggle('danger-active', isFs);
+      fullIcon.textContent = isFs ? '✕' : '⛶';
+      fullLbl.textContent = isFs ? 'Thoát' : 'Full';
+      setTimeout(() => map.invalidateSize(), 200);
+    }
+
+    document.addEventListener('fullscreenchange', syncFsUI);
+    document.addEventListener('webkitfullscreenchange', syncFsUI);
+  </script>
+</body>
+</html>
