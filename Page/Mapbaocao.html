@@ -1769,7 +1769,7 @@
     const PRESET_KMZ_MAPS = [
       {
         id: "data_1",
-        name: "1. QHCHUNG_PLEIKU",
+        name: "1. QH chung_PLEIKU",
         format: "kmz",
         url: "../Data/1.QHCHUNG_PLEIKU.kmz",
         defaultVisible: false,
@@ -1779,7 +1779,7 @@
       },
       {
         id: "data_2",
-        name: "2. Phankhu_AnPhu",
+        name: "2. PK_AnPhu (phê duyệt)",
         format: "kmz",
         url: "../Data/2.Phankhu_AnPhu.kmz",
         defaultVisible: false,
@@ -1789,7 +1789,7 @@
       },
       {
         id: "data_3",
-        name: "3. PKAP_du kien",
+        name: "3. PKAP_dự kiến",
         format: "kmz",
         url: "../Data/3.PKAP_du kien.kmz",
         defaultVisible: false,
@@ -1799,7 +1799,7 @@
       },
       {
         id: "data_4",
-        name: "4. PKAP_Hanh",
+        name: "4. PKAP dự kiến_Hạnh",
         format: "kmz",
         url: "../Data/4.PKAP_Hanh.kmz",
         defaultVisible: false,
@@ -1809,7 +1809,7 @@
       },
       {
         id: "data_5",
-        name: "5. Ranhgioi_TDP_Lang",
+        name: "5. Ranh giới_TDP.Làng",
         format: "kmz",
         url: "../Data/5.Ranhgioi_TDP_Lang.kmz",
         defaultVisible: false,
@@ -1819,7 +1819,7 @@
       },
       {
         id: "data_6",
-        name: "6. Bandocacduan_KGDT",
+        name: "6. Bản đồ các dự án_KGDT",
         format: "kmz",
         url: "../Data/6.Bandocacduan_KGDT.kmz",
         defaultVisible: false,
@@ -1829,7 +1829,7 @@
       },
       {
         id: "data_7",
-        name: "7. Quy hoach giao thong den nam 2030 Pleiku",
+        name: "7. QHGT đến 2030 Pleiku",
         format: "kml",
         url: "../Data/7.Quy hoach giao thong den nam 2030 Pleiku.kml",
         defaultVisible: false,
@@ -1839,7 +1839,7 @@
       },
       {
         id: "data_8",
-        name: "8. Ketnoigiaothong",
+        name: "8. Kết nối GT mới",
         format: "kmz",
         url: "../Data/8.Ketnoigiaothong.kmz",
         defaultVisible: false,
@@ -1849,7 +1849,7 @@
       },
       {
         id: "data_11",
-        name: "11. Quydat_NNCI_AnPhu",
+        name: "11. Qũy đất 5%_AnPhu",
         format: "kmz",
         url: "../Data/11.Quydat_NNCI_AnPhu.kmz",
         defaultVisible: false,
@@ -1859,7 +1859,7 @@
       },
       {
         id: "data_16",
-        name: "16. Ranh gioi cac xa phuong tinh Gia Lai",
+        name: "16. RG xã phường tỉnh Gia Lai",
         format: "kml",
         url: "../Data/16.Ranh gioi cac xa phuong tinh Gia Lai.kml",
         defaultVisible: false,
@@ -5663,6 +5663,52 @@
       const listEl = document.getElementById('layerList');
       let html = '';
 
+      // 2. Nhóm file mới nhập vào (luôn hiển thị nổi phía trên lớp nền)
+      const userDatasets = mapDatasets.filter(ds => !ds.isBase);
+      html += `<div class="section-label">📂 File mới nhập (Hiển thị trên nền)</div>`;
+      if (userDatasets.length === 0) {
+        html += `<div class="empty-state">Chưa có file mới.<br>Bấm <b>📂 File</b> để nạp đè lên nền<br>(KMZ, KML, DXF, DWG, DGN).</div>`;
+      } else {
+        html += userDatasets.map(ds => `
+          <div class="map-group">
+            <div class="map-group-header">
+              <button type="button" class="toggle-arrow" onclick="toggleCollapse('${ds.id}')">
+                ${ds.collapsed ? '▶' : '▼'}
+              </button>
+              <input type="checkbox" ${ds.visible ? 'checked' : ''} onchange="toggleDataset('${ds.id}', this.checked)">
+              <span class="map-group-name" onclick="toggleCollapse('${ds.id}')" title="${escapeHtml(ds.name)}">${escapeHtml(ds.name)}</span>
+              <button type="button" class="mini-btn" onclick="sortDatasetSubLayersByName('${ds.id}')" title="Xếp lớp con theo tên & số (Level 1, 2... 63)">🔢</button>
+              <button type="button" class="mini-btn" onclick="zoomToDataset('${ds.id}')" title="Phóng tới">🎯</button>
+              <button type="button" class="mini-btn" onclick="removeDataset('${ds.id}')" title="Xóa">✕</button>
+            </div>
+            <div class="dataset-opacity-row" title="Chỉnh độ đậm/nhạt riêng cho file này">
+              <span class="op-lbl">Đậm</span>
+              <input type="range" id="opRange_${ds.id}" min="0" max="100" value="${ds.opacity ?? 70}" oninput="updateDatasetOpacity('${ds.id}', this.value)">
+              <span class="op-val" id="opVal_${ds.id}">${ds.opacity ?? 70}%</span>
+            </div>
+                <div class="sublayers-list ${ds.collapsed ? 'collapsed' : ''}">
+                  ${ds.subLayers.map((sub, subIdx) => {
+                    const safeSub = escapeHtml(sub.name);
+                    const pickerHtml = sub.type === 'image'
+                      ? `<span class="color-dot" style="background:${escapeHtml(sub.color)}" title="Lớp ảnh nền (không đổi màu vector)"></span>`
+                      : `<input type="color" class="sublayer-color-picker" value="${normalizeHexColor(sub.color)}" title="Bấm để đổi màu lớp này" onclick="event.stopPropagation()" oninput="updateSubLayerColor('${ds.id}', '${sub.id}', this.value, false)" onchange="updateSubLayerColor('${ds.id}', '${sub.id}', this.value, true)">`;
+                    return `
+                      <div class="sublayer-item">
+                        <input type="checkbox" id="chk_${sub.id}" ${sub.visible ? 'checked' : ''} onchange="toggleSubLayer('${ds.id}', '${sub.id}', this.checked)">
+                        ${pickerHtml}
+                        <label for="chk_${sub.id}" class="sublayer-name" title="${safeSub}">${safeSub}</label>
+                        <div class="sublayer-order-btns" onclick="event.stopPropagation()">
+                          <button type="button" class="sublayer-order-btn" title="Chuyển lớp lên trên" ${subIdx === 0 ? 'disabled' : ''} onclick="moveSubLayer('${ds.id}', '${sub.id}', -1)">▲</button>
+                          <button type="button" class="sublayer-order-btn" title="Chuyển lớp xuống dưới" ${subIdx === ds.subLayers.length - 1 ? 'disabled' : ''} onclick="moveSubLayer('${ds.id}', '${sub.id}', 1)">▼</button>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+          </div>
+        `).join('');
+      }
+
       // 1. Nhóm bản đồ nền (KMZ / KML có sẵn - nằm tầng dưới, hiển thị cùng file mới nhập)
       if (PRESET_KMZ_MAPS.length > 0) {
         const activeBaseCount = mapDatasets.filter(d => d.isBase && d.visible && d.bounds && d.bounds.isValid()).length;
@@ -5720,52 +5766,6 @@
             </div>
           `;
         }).join('');
-      }
-
-      // 2. Nhóm file mới nhập vào (luôn hiển thị nổi phía trên lớp nền)
-      const userDatasets = mapDatasets.filter(ds => !ds.isBase);
-      html += `<div class="section-label">📂 File mới nhập (Hiển thị trên nền)</div>`;
-      if (userDatasets.length === 0) {
-        html += `<div class="empty-state">Chưa có file mới.<br>Bấm <b>📂 File</b> để nạp đè lên nền<br>(KMZ, KML, DXF, DWG, DGN).</div>`;
-      } else {
-        html += userDatasets.map(ds => `
-          <div class="map-group">
-            <div class="map-group-header">
-              <button type="button" class="toggle-arrow" onclick="toggleCollapse('${ds.id}')">
-                ${ds.collapsed ? '▶' : '▼'}
-              </button>
-              <input type="checkbox" ${ds.visible ? 'checked' : ''} onchange="toggleDataset('${ds.id}', this.checked)">
-              <span class="map-group-name" onclick="toggleCollapse('${ds.id}')" title="${escapeHtml(ds.name)}">${escapeHtml(ds.name)}</span>
-              <button type="button" class="mini-btn" onclick="sortDatasetSubLayersByName('${ds.id}')" title="Xếp lớp con theo tên & số (Level 1, 2... 63)">🔢</button>
-              <button type="button" class="mini-btn" onclick="zoomToDataset('${ds.id}')" title="Phóng tới">🎯</button>
-              <button type="button" class="mini-btn" onclick="removeDataset('${ds.id}')" title="Xóa">✕</button>
-            </div>
-            <div class="dataset-opacity-row" title="Chỉnh độ đậm/nhạt riêng cho file này">
-              <span class="op-lbl">Đậm</span>
-              <input type="range" id="opRange_${ds.id}" min="0" max="100" value="${ds.opacity ?? 70}" oninput="updateDatasetOpacity('${ds.id}', this.value)">
-              <span class="op-val" id="opVal_${ds.id}">${ds.opacity ?? 70}%</span>
-            </div>
-                <div class="sublayers-list ${ds.collapsed ? 'collapsed' : ''}">
-                  ${ds.subLayers.map((sub, subIdx) => {
-                    const safeSub = escapeHtml(sub.name);
-                    const pickerHtml = sub.type === 'image'
-                      ? `<span class="color-dot" style="background:${escapeHtml(sub.color)}" title="Lớp ảnh nền (không đổi màu vector)"></span>`
-                      : `<input type="color" class="sublayer-color-picker" value="${normalizeHexColor(sub.color)}" title="Bấm để đổi màu lớp này" onclick="event.stopPropagation()" oninput="updateSubLayerColor('${ds.id}', '${sub.id}', this.value, false)" onchange="updateSubLayerColor('${ds.id}', '${sub.id}', this.value, true)">`;
-                    return `
-                      <div class="sublayer-item">
-                        <input type="checkbox" id="chk_${sub.id}" ${sub.visible ? 'checked' : ''} onchange="toggleSubLayer('${ds.id}', '${sub.id}', this.checked)">
-                        ${pickerHtml}
-                        <label for="chk_${sub.id}" class="sublayer-name" title="${safeSub}">${safeSub}</label>
-                        <div class="sublayer-order-btns" onclick="event.stopPropagation()">
-                          <button type="button" class="sublayer-order-btn" title="Chuyển lớp lên trên" ${subIdx === 0 ? 'disabled' : ''} onclick="moveSubLayer('${ds.id}', '${sub.id}', -1)">▲</button>
-                          <button type="button" class="sublayer-order-btn" title="Chuyển lớp xuống dưới" ${subIdx === ds.subLayers.length - 1 ? 'disabled' : ''} onclick="moveSubLayer('${ds.id}', '${sub.id}', 1)">▼</button>
-                        </div>
-                      </div>
-                    `;
-                  }).join('')}
-                </div>
-          </div>
-        `).join('');
       }
 
       // 3. Nhóm bản đồ Google My Maps (chế độ xem riêng)
