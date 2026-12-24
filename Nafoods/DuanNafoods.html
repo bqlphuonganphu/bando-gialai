@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Bản đồ VN-2000 Gia Lai</title>
+<title>Bản đồ Dự án Nafoods — VN-2000 Gia Lai</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <style>
   * {
@@ -51,7 +51,7 @@
     border: none;
     display: none;
     pointer-events: auto;
-    background: #ffffff;
+    background: transparent;
   }
 
   .embed-map-frame.active {
@@ -200,6 +200,14 @@
     white-space: nowrap;
   }
 
+  .leaflet-popup-content {
+    max-height: 220px;
+    overflow-y: auto;
+    font-size: 12px;
+    line-height: 1.4;
+    word-break: break-word;
+  }
+
   .coord-copied {
     font-size: 10px;
     color: #188038;
@@ -335,7 +343,7 @@
     position: absolute;
     top: calc(10px + env(safe-area-inset-top));
     right: calc(58px + env(safe-area-inset-right));
-    width: 195px;
+    width: 225px;
     min-width: 135px;
     max-width: calc(100vw - 70px);
     min-height: 160px;
@@ -997,12 +1005,33 @@
     // CẤU HÌNH DANH SÁCH BẢN ĐỒ NỀN CHẠY SẴN TRONG BẢNG LỚP
     // Thêm bao nhiêu bản đồ tùy thích theo mẫu bên dưới:
     // =========================================================
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Lọc an toàn nội dung HTML mô tả từ KML (giữ lại <br>, <b>, <i>, xuống dòng, loại bỏ thẻ nguy hiểm)
+    function sanitizePopupHtml(raw) {
+      const str = String(raw ?? '');
+      if (!str) return '';
+      const escaped = escapeHtml(str);
+      return escaped
+        .replace(/&lt;br\s*\/?&gt;/gi, '<br>')
+        .replace(/&lt;(\/?)(b|i|strong|em|u|small|p)&gt;/gi, '<$1$2>')
+        .replace(/\r?\n/g, '<br>');?
+/g, '<br>');
+    }
+
     const EMBED_MAPS = [
       {
         id: "embed_2",
         name: "Bản đồ Viện nghiên cứu NN CNC, ĐMST và Khu sản xuất (Nafoods)",
         url: "https://www.google.com/maps/d/u/0/embed?mid=185-d1rhuYjqmjuA9bwYY21ifMf3kaJI&hl=vi&ehbc=2E312F&ll=13.999003192862077,108.0803025034342&z=17",
-        active: true
+        active: false
       },
       {
         id: "embed_1",
@@ -1017,12 +1046,23 @@
     const KMZ_PROXY_URL = "https://cad-gialai.onrender.com/proxy?url="; // VD: "https://cad-gialai.onrender.com/proxy?url="
 
     // Danh sách bản đồ nền KMZ / KML có sẵn trong bảng lớp (luôn nằm dưới file mới nhập để hiển thị chồng lớp cùng nhau)
+    // "./" trỏ cùng thư mục "Nafoods/", "../" trỏ lên thư mục gốc kho GitHub (tự dò dự phòng "./", "../", "../Data/").
     const PRESET_KMZ_MAPS = [
+      {
+        id: "kmz_duan_nafoods",
+        name: "Bản đồ Dự án Nafoods (nền chính)",
+        format: "kmz",
+        url: "./BandoDuan_Nafoods.kmz",
+        defaultVisible: true,
+        loaded: false,
+        visible: false,
+        datasetId: null
+      },
       {
         id: "kmz_duan_keugoidautu",
         name: "Các dự án kêu gọi đầu tư",
         format: "kmz",
-        url: "./BANDO_CACDUAN_KEUGOIDAUTU.kmz",
+        url: "../BANDO_CACDUAN_KEUGOIDAUTU.kmz",
         loaded: false,
         visible: false,
         datasetId: null
@@ -1031,7 +1071,7 @@
         id: "kmz_qhchung_pleiku",
         name: "Quy hoạch chung Pleiku",
         format: "kmz",
-        url: "./QHCHUNG_PLEIKU.kmz",
+        url: "../QHCHUNG_PLEIKU.kmz",
         loaded: false,
         visible: false,
         datasetId: null
@@ -1040,7 +1080,7 @@
         id: "kmz_qhchung_anphu1",
         name: "Kết nối GT Quy hoạch chung An Phú",
         format: "kmz",
-        url: "./ban do qh chung-anPhu1.kmz",
+        url: "../ban do qh chung-anPhu1.kmz",
         loaded: false,
         visible: false,
         datasetId: null
@@ -1049,7 +1089,7 @@
         id: "kmz_pk_anphu_pheduyet",
         name: "Phân khu Phường An Phú (Phê duyệt)",
         format: "kmz",
-        url: "./PK Phuong An Phu Pheduyet.kmz",
+        url: "../PK Phuong An Phu Pheduyet.kmz",
         loaded: false,
         visible: false,
         datasetId: null
@@ -1058,7 +1098,7 @@
         id: "kmz_pk_anphu_dukien",
         name: "Phân khu Phường An Phú (Dự kiến)",
         format: "kmz",
-        url: "./PK Phuong An Phu du kien.kmz",
+        url: "../PK Phuong An Phu du kien.kmz",
         loaded: false,
         visible: false,
         datasetId: null
@@ -1067,7 +1107,7 @@
         id: "kmz_pk_anphu_dukien_hanh",
         name: "Phân khu Phường An Phú (Dự kiến - Hạnh)",
         format: "kmz",
-        url: "./PK Phuong An Phu du kien_hanh.kmz",
+        url: "../PK Phuong An Phu du kien_hanh.kmz",
         loaded: false,
         visible: false,
         datasetId: null
@@ -1076,16 +1116,71 @@
         id: "kmz_ranhgioi_tdp",
         name: "Bản đồ ranh giới, TDP, thôn làng, phường An Phú",
         format: "kmz",
-        url: "./Ranhgioitdp.kmz",
+        url: "../Ranhgioitdp.kmz",
         loaded: false,
         visible: false,
         datasetId: null
       }
+      // Các file khác nằm ở thư mục gốc trên GitHub (bỏ dấu // nếu muốn bật trong bảng Lớp nền):
       // ,{
-      //   id: "kmz_4",
-      //   name: "Bản đồ nền quy hoạch khác",
+      //   id: "kmz_ranhgioi_cacduan_qh",
+      //   name: "Ranh giới Các dự án QH",
       //   format: "kmz",
-      //   url: "./ten-file.kmz",
+      //   url: "../1.Ranh giới Các dự án QH.kmz",
+      //   loaded: false,
+      //   visible: false,
+      //   datasetId: null
+      // }
+      // ,{
+      //   id: "kml_qh_giaothong_2030",
+      //   name: "Quy hoạch giao thông đến năm 2030",
+      //   format: "kml",
+      //   url: "../2. Quy hoạch giao thông đến năm 2030.kml",
+      //   loaded: false,
+      //   visible: false,
+      //   datasetId: null
+      // }
+      // ,{
+      //   id: "kmz_ranhgioi_tdp_full",
+      //   name: "Bản đồ ranh giới, TDP thôn làng P. An Phú (bản đầy đủ)",
+      //   format: "kmz",
+      //   url: "../BẢN ĐỒ RANH GIỚI, TDP THÔN LÀNG, PHƯỜNG AN PHÚ.kmz",
+      //   loaded: false,
+      //   visible: false,
+      //   datasetId: null
+      // }
+      // ,{
+      //   id: "kmz_datduagia_pl1",
+      //   name: "Đất đưa giá (Phụ lục 1)",
+      //   format: "kmz",
+      //   url: "../Datduagia_phuluc1 ok.kmz",
+      //   loaded: false,
+      //   visible: false,
+      //   datasetId: null
+      // }
+      // ,{
+      //   id: "kmz_datduagia_pl2",
+      //   name: "Đất đưa giá (Phụ lục 2)",
+      //   format: "kmz",
+      //   url: "../Datduagia_phuluc2.kmz",
+      //   loaded: false,
+      //   visible: false,
+      //   datasetId: null
+      // }
+      // ,{
+      //   id: "kml_gialai_px_34",
+      //   name: "Gia Lai (phường xã) - 34",
+      //   format: "kml",
+      //   url: "../Gia Lai (phường xã) - 34.kml",
+      //   loaded: false,
+      //   visible: false,
+      //   datasetId: null
+      // }
+      // ,{
+      //   id: "kmz_qhpk04_anphu_a",
+      //   name: "QHPK 04 Phường An Phú (29-11-25A)",
+      //   format: "kmz",
+      //   url: "../QHPK_04_PhuongAnPhu_29-11-25A.kmz",
       //   loaded: false,
       //   visible: false,
       //   datasetId: null
@@ -1105,7 +1200,7 @@
     const map = L.map('map', {
       zoomControl: true,
       preferCanvas: true
-    }).setView([13.974094, 108.062197], 13);
+    }).setView([13.999003, 108.080302], 16);
 
     // Tách 2 tầng hiển thị để Bản đồ nền (dưới) và File mới nhập vào (trên) hiển thị chồng lớp cùng nhau không bị che khuất
     map.createPane('baseOverlayPane');
@@ -1185,7 +1280,7 @@
       const panel = document.getElementById('layerPanel');
       const resizerW = document.getElementById('panelResizer');
       const resizerH = document.getElementById('panelResizerBottom');
-      const PANEL_SIZE_KEY = "vn2000_layer_panel_size_v1";
+      const PANEL_SIZE_KEY = "vn2000_layer_panel_size_nafoods";
 
       // Khôi phục kích thước bảng lớp đã kéo trước đó
       try {
@@ -1770,7 +1865,7 @@
     // LƯU & KHÔI PHỤC TỰ ĐỘNG CẤU HÌNH LỚP CỦA TỪNG FILE (localStorage)
     // =========================================================
     const STORAGE_KEY_CONFIGS = "vn2000_file_configs_nafoods";
-    const STORAGE_KEY_PRESETS = "vn2000_active_presets_nafoods";
+    const STORAGE_KEY_PRESETS = "vn2000_active_presets_nafoods_v2";
 
     function getDatasetConfigKey(ds) {
       if (ds.presetId) return "preset:" + ds.presetId;
@@ -2288,6 +2383,73 @@
       return null;
     }
 
+    // Chuyển mã màu KML (aabbggrr) sang hex CSS (#rrggbb) và độ mờ (0..1)
+    function parseKmlColor(kmlColor) {
+      const s = String(kmlColor || '').trim();
+      if (!/^[0-9a-fA-F]{8}$/.test(s)) return null;
+      const alpha = parseInt(s.slice(0, 2), 16) / 255;
+      const bb = s.slice(2, 4);
+      const gg = s.slice(4, 6);
+      const rr = s.slice(6, 8);
+      return { hex: `#${rr}${gg}${bb}`.toLowerCase(), alpha: Number(alpha.toFixed(3)) };
+    }
+
+    // Đọc toàn bộ <Style> và <StyleMap> trong file KML để giữ chính xác màu, độ dày nét, độ mờ vùng & icon PNG số thứ tự
+    function buildKmlStyleResolver(kmlDom) {
+      const rawStyles = new Map();
+      const styleMaps = new Map();
+
+      Array.from(kmlDom.getElementsByTagName('Style')).forEach(st => {
+        const id = st.getAttribute('id');
+        if (!id) return;
+        const info = {};
+
+        const ls = st.getElementsByTagName('LineStyle')[0];
+        if (ls) {
+          const c = parseKmlColor(ls.getElementsByTagName('color')[0]?.textContent);
+          if (c) { info.stroke = c.hex; info.strokeOpacity = c.alpha; }
+          const w = parseFloat(ls.getElementsByTagName('width')[0]?.textContent);
+          if (!isNaN(w) && w > 0) info.strokeWidth = w;
+        }
+
+        const ps = st.getElementsByTagName('PolyStyle')[0];
+        if (ps) {
+          const c = parseKmlColor(ps.getElementsByTagName('color')[0]?.textContent);
+          if (c) { info.fill = c.hex; info.fillOpacity = c.alpha; }
+          const fillFlag = ps.getElementsByTagName('fill')[0]?.textContent?.trim();
+          if (fillFlag === '0') info.fillOpacity = 0;
+          const outFlag = ps.getElementsByTagName('outline')[0]?.textContent?.trim();
+          if (outFlag === '0') info.noOutline = true;
+        }
+
+        const is = st.getElementsByTagName('IconStyle')[0];
+        if (is) {
+          const href = is.getElementsByTagName('href')[0]?.textContent?.trim();
+          if (href) info.iconHref = href;
+          const ic = parseKmlColor(is.getElementsByTagName('color')[0]?.textContent);
+          if (ic) info.iconColor = ic.hex;
+        }
+
+        rawStyles.set(id, info);
+      });
+
+      Array.from(kmlDom.getElementsByTagName('StyleMap')).forEach(sm => {
+        const id = sm.getAttribute('id');
+        if (!id) return;
+        const pairs = Array.from(sm.getElementsByTagName('Pair'));
+        const normalPair = pairs.find(p => p.getElementsByTagName('key')[0]?.textContent?.trim() === 'normal') || pairs[0];
+        const target = normalPair?.getElementsByTagName('styleUrl')[0]?.textContent?.trim()?.replace(/^#/, '');
+        if (target) styleMaps.set(id, target);
+      });
+
+      return function resolveStyle(styleUrl) {
+        if (!styleUrl) return null;
+        let id = String(styleUrl).trim().replace(/^#/, '');
+        if (styleMaps.has(id)) id = styleMaps.get(id);
+        return rawStyles.get(id) || null;
+      };
+    }
+
     function createGeoJsonLayer(geojson, defaultColor = '#ff3b30', isBase = false) {
       const targetPane = isBase ? 'baseOverlayPane' : 'userOverlayPane';
       const targetRenderer = isBase ? baseCanvasRenderer : userCanvasRenderer;
@@ -2295,30 +2457,58 @@
         pane: targetPane,
         renderer: targetRenderer,
         pointToLayer: function (feature, latlng) {
+          const props = feature.properties || {};
+          if (props._iconBlobUrl) {
+            const icon = L.icon({
+              iconUrl: props._iconBlobUrl,
+              iconSize: [24, 24],
+              iconAnchor: [12, 12],
+              popupAnchor: [0, -12]
+            });
+            return L.marker(latlng, {
+              pane: targetPane,
+              icon: icon,
+              opacity: currentOpacity,
+              title: props.name || (props['STT:'] ? `Thửa ${String(props['STT:']).replace(/\.0$/, '')}` : '')
+            });
+          }
+          const ptColor = props.stroke || props.fill || props._iconColor || defaultColor;
           return L.circleMarker(latlng, {
             pane: targetPane,
             renderer: targetRenderer,
-            radius: 4,
-            color: (feature.properties && feature.properties.stroke) || defaultColor,
-            weight: 1.5,
-            fillColor: (feature.properties && feature.properties.fill) || defaultColor,
+            radius: 4.5,
+            color: '#ffffff',
+            weight: 1.2,
+            fillColor: ptColor,
             fillOpacity: currentOpacity
           });
         },
         style: function (feature) {
+          const props = feature.properties || {};
+          const rawW = Number(props['stroke-width']);
+          const weight = (!isNaN(rawW) && rawW > 0) ? Math.min(Math.max(rawW, 1.5), 6) : 2.0;
+          const baseStrokeOp = (typeof props['stroke-opacity'] === 'number') ? props['stroke-opacity'] : 1;
+          const hasFillOp = (typeof props['fill-opacity'] === 'number');
+          const baseFillOp = hasFillOp ? Math.min(0.75, props['fill-opacity'] * 1.4) : 0.35;
           return {
-            color: (feature.properties && feature.properties.stroke) || defaultColor,
-            weight: (feature.properties && feature.properties['stroke-width']) || 1.8,
-            opacity: currentOpacity,
-            fillColor: (feature.properties && feature.properties.fill) || defaultColor,
-            fillOpacity: currentOpacity * 0.35
+            color: props.stroke || defaultColor,
+            weight: props._noOutline ? 0 : weight,
+            opacity: currentOpacity * baseStrokeOp,
+            fillColor: props.fill || props.stroke || defaultColor,
+            fillOpacity: currentOpacity * baseFillOp
           };
         },
         onEachFeature: function (feature, layer) {
-          if (feature.properties && (feature.properties.name || feature.properties.description)) {
-            const name = feature.properties.name ? `<b>${feature.properties.name}</b><br>` : '';
-            const desc = feature.properties.description || '';
-            layer.bindPopup(name + desc);
+          const props = feature.properties || {};
+          let title = (props.name || '').trim();
+          if (!title && props['STT:']) {
+            title = `Thửa đất số TT ${String(props['STT:']).replace(/\.0$/, '')}`;
+          }
+          const desc = props.description || '';
+          if (title || desc) {
+            const nameHtml = title ? `<b>${escapeHtml(title)}</b><br>` : '';
+            const descHtml = desc ? sanitizePopupHtml(desc) : '';
+            layer.bindPopup(nameHtml + descHtml, { maxWidth: 290 });
           }
         }
       });
@@ -2365,6 +2555,48 @@
         if (i % 15 === 0) await yieldUI();
       }
 
+      const resolveStyle = buildKmlStyleResolver(kmlDom);
+      const iconUrlCache = resultBag.iconUrlCache || (resultBag.iconUrlCache = new Map());
+
+      async function hydrateFeatureStyles(geojson) {
+        if (!geojson || !Array.isArray(geojson.features)) return;
+        for (let fIdx = 0; fIdx < geojson.features.length; fIdx++) {
+          const feat = geojson.features[fIdx];
+          const props = feat.properties || (feat.properties = {});
+          const st = resolveStyle(props.styleUrl);
+          if (st) {
+            if (st.stroke && !props.stroke) props.stroke = st.stroke;
+            if (typeof st.strokeOpacity === 'number' && typeof props['stroke-opacity'] !== 'number') props['stroke-opacity'] = st.strokeOpacity;
+            if (typeof st.strokeWidth === 'number' && typeof props['stroke-width'] !== 'number') props['stroke-width'] = st.strokeWidth;
+            if (st.fill && !props.fill) props.fill = st.fill;
+            if (typeof st.fillOpacity === 'number' && typeof props['fill-opacity'] !== 'number') props['fill-opacity'] = st.fillOpacity;
+            if (st.noOutline) props._noOutline = true;
+            if (st.iconColor) props._iconColor = st.iconColor;
+            const rawIconHref = props.icon || st.iconHref;
+            if (rawIconHref && feat.geometry && feat.geometry.type === 'Point') {
+              const resolvedIcon = resolveZipPath(kmlPath, rawIconHref);
+              if (/^https?:\/\//i.test(resolvedIcon)) {
+                props._iconBlobUrl = resolvedIcon;
+              } else if (zip && resolvedIcon) {
+                if (iconUrlCache.has(resolvedIcon)) {
+                  props._iconBlobUrl = iconUrlCache.get(resolvedIcon);
+                } else {
+                  const iconEntry = findZipEntry(zip, resolvedIcon);
+                  if (iconEntry) {
+                    const iconBlob = await iconEntry.async('blob');
+                    const blobUrl = URL.createObjectURL(iconBlob);
+                    iconUrlCache.set(resolvedIcon, blobUrl);
+                    resultBag.blobUrls.push(blobUrl);
+                    props._iconBlobUrl = blobUrl;
+                  }
+                }
+              }
+            }
+          }
+          if (fIdx % 40 === 0 && fIdx > 0) await yieldUI();
+        }
+      }
+
       const folders = Array.from(kmlDom.getElementsByTagName('Folder'));
       let hasFolderVector = false;
 
@@ -2387,7 +2619,9 @@
           const geojson = toGeoJSON.kml(tempDoc);
           if (geojson.features && geojson.features.length > 0) {
             hasFolderVector = true;
-            const color = (geojson.features[0].properties && (geojson.features[0].properties.stroke || geojson.features[0].properties.fill)) || '#ff3b30';
+            await hydrateFeatureStyles(geojson);
+            const fp = geojson.features[0].properties || {};
+            const color = fp.stroke || fp.fill || fp._iconColor || (fp._iconBlobUrl ? '#0288d1' : '#ff3b30');
             const layer = createGeoJsonLayer(geojson, color, isBase);
             const b = layer.getBounds();
             if (b.isValid()) resultBag.bounds.extend(b);
@@ -2408,7 +2642,9 @@
       if (!hasFolderVector) {
         const fullGeojson = toGeoJSON.kml(kmlDom);
         if (fullGeojson.features && fullGeojson.features.length > 0) {
-          const color = (fullGeojson.features[0].properties && (fullGeojson.features[0].properties.stroke || fullGeojson.features[0].properties.fill)) || '#ff3b30';
+          await hydrateFeatureStyles(fullGeojson);
+          const fp = fullGeojson.features[0].properties || {};
+          const color = fp.stroke || fp.fill || fp._iconColor || (fp._iconBlobUrl ? '#0288d1' : '#ff3b30');
           const layer = createGeoJsonLayer(fullGeojson, color, isBase);
           const b = layer.getBounds();
           if (b.isValid()) resultBag.bounds.extend(b);
@@ -2441,7 +2677,7 @@
       }
     }
 
-    async function processMapFile(fileName, data, isKmz, presetId = null, isBase = false, silentRestore = false) {
+    async function processMapFile(fileName, data, isKmz, presetId = null, isBase = false, silentRestore = false, autoOpenPanel = !silentRestore) {
       setLoading(true, `⏳ Đang mở "${fileName}"...`, "Đang giải nén và tối ưu dữ liệu...");
       await yieldUI();
 
@@ -2533,6 +2769,8 @@
         renderLayerPanel();
         if (!silentRestore) {
           zoomToDataset(dataset.id);
+        }
+        if (autoOpenPanel) {
           toggleLayerPanel(true);
         }
         return dataset.id;
@@ -2555,11 +2793,30 @@
       if (KMZ_PROXY_URL && /^https?:\/\//i.test(targetUrl)) {
         return KMZ_PROXY_URL + encodeURIComponent(targetUrl);
       }
-      return targetUrl;
+      try {
+        return encodeURI(decodeURI(targetUrl));
+      } catch (e) {
+        return encodeURI(targetUrl);
+      }
+    }
+
+    function getKmzCandidateUrls(rawUrl) {
+      const trimmed = rawUrl.trim();
+      if (/^https?:\/\//i.test(trimmed)) return [buildKmzFetchUrl(trimmed)];
+      const cleanName = trimmed.replace(/^(\.\.\/|\.\/)+/, '');
+      const list = [trimmed];
+      if (trimmed.startsWith('./')) {
+        list.push('../' + cleanName);
+        if (!/^data\//i.test(cleanName)) list.push('../Data/' + cleanName);
+      } else if (trimmed.startsWith('../')) {
+        list.push('./' + cleanName);
+        if (!/^data\//i.test(cleanName)) list.push('../Data/' + cleanName);
+      }
+      return [...new Set(list.map(buildKmzFetchUrl))];
     }
 
     // Tải & bật/tắt bản đồ KMZ có sẵn trong bảng lớp
-    async function togglePresetKmz(presetId, checked, silentRestore = false) {
+    async function togglePresetKmz(presetId, checked, silentRestore = false, autoOpenPanel = !silentRestore) {
       const preset = PRESET_KMZ_MAPS.find(p => p.id === presetId);
       if (!preset) return;
 
@@ -2580,15 +2837,29 @@
         return;
       }
 
-      const fetchUrl = buildKmzFetchUrl(preset.url);
       const isDriveLink = /drive\.google\.com|drive\.usercontent\.google\.com/i.test(preset.url);
+      const candidates = getKmzCandidateUrls(preset.url);
       setLoading(true, `⏳ Đang tải "${preset.name}"...`, "Đang kết nối máy chủ tải dữ liệu KMZ...");
       await yieldUI();
 
       try {
-        const res = await fetch(fetchUrl);
-        if (!res.ok) {
-          throw new Error(`Máy chủ từ chối tải (HTTP ${res.status}).`);
+        let res = null;
+        let lastStatus = 0;
+        for (const candidateUrl of candidates) {
+          const attempt = await fetch(candidateUrl);
+          if (attempt.ok) {
+            res = attempt;
+            break;
+          }
+          lastStatus = attempt.status;
+          if (attempt.status !== 404) break;
+        }
+        if (!res) {
+          throw new Error(
+            lastStatus === 404
+              ? `Không tìm thấy file (HTTP 404) trong "Nafoods/", thư mục gốc hoặc "Data/". Kiểm tra lại đúng tên file trên GitHub.`
+              : `Máy chủ từ chối tải (HTTP ${lastStatus}).`
+          );
         }
 
         // Đọc luồng dữ liệu để hiển thị tiến độ MB cho file nặng
@@ -2635,12 +2906,12 @@
             "Hãy nén lại file .KML bằng chuẩn ZIP rồi đổi đuôi thành .kmz."
           );
         } else if (isZipSig) {
-          await processMapFile(preset.name + '.kmz', buffer, true, preset.id, true, silentRestore);
+          await processMapFile(preset.name + '.kmz', buffer, true, preset.id, true, silentRestore, autoOpenPanel);
         } else {
           const text = new TextDecoder('utf-8').decode(buffer);
           const head = text.slice(0, 1000).toLowerCase();
           if (head.includes('<kml') || (head.includes('<?xml') && !head.includes('<html'))) {
-            await processMapFile(preset.name + '.kml', text, false, preset.id, true, silentRestore);
+            await processMapFile(preset.name + '.kml', text, false, preset.id, true, silentRestore, autoOpenPanel);
           } else {
             throw new Error(
               "Google Drive trả về trang cảnh báo hoặc hạn chế tải xuống thay vì file bản đồ. " +
@@ -2656,7 +2927,9 @@
         const hint = isDriveLink
           ? "\n\n👉 Nguyên nhân: Google Drive chặn trình duyệt tải trực tiếp (CORS), file quá nặng (>100MB) hoặc đang khóa quyền tải xuống.\n" +
             "👉 Cách khắc phục: Nén file KMZ nhỏ lại (<50MB) rồi tải thẳng lên kho GitHub Pages (đổi url thành './ten-file.kmz'), hoặc lưu file trên Cloudflare R2 (có bật CORS)."
-          : "";
+          : (window.location.protocol === 'file:'
+              ? "\n\n👉 Bạn đang mở file HTML trực tiếp trên máy (file://) nên trình duyệt chặn tự tải file KMZ cùng thư mục. Hãy mở qua GitHub Pages / Google Sites, hoặc bấm nút 📂 File để nạp trực tiếp."
+              : "");
         alert(`Không thể tải bản đồ "${preset.name}":\n${err.message}${hint}`);
       }
     }
@@ -2704,7 +2977,7 @@
                     ${ds.collapsed ? '▶' : '▼'}
                   </button>
                   <input type="checkbox" ${ds.visible ? 'checked' : ''} onchange="toggleDataset('${ds.id}', this.checked)">
-                  <span class="map-group-name" onclick="toggleCollapse('${ds.id}')" title="${item.name}">${item.name}</span>
+                  <span class="map-group-name" onclick="toggleCollapse('${ds.id}')" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</span>
                   <button type="button" class="mini-btn" onclick="zoomToDataset('${ds.id}')" title="Phóng tới">🎯</button>
                 </div>
                 <div class="dataset-opacity-row" title="Chỉnh độ đậm/nhạt riêng cho lớp nền này">
@@ -2714,10 +2987,10 @@
                 </div>
                 <div class="sublayers-list ${ds.collapsed ? 'collapsed' : ''}">
                   ${ds.subLayers.map(sub => `
-                    <label class="sublayer-item" title="${sub.name}">
+                    <label class="sublayer-item" title="${escapeHtml(sub.name)}">
                       <input type="checkbox" ${sub.visible ? 'checked' : ''} onchange="toggleSubLayer('${ds.id}', '${sub.id}', this.checked)">
-                      <span class="color-dot" style="background:${sub.color}"></span>
-                      <span>${sub.name}</span>
+                      <span class="color-dot" style="background:${escapeHtml(sub.color)}"></span>
+                      <span>${escapeHtml(sub.name)}</span>
                     </label>
                   `).join('')}
                 </div>
@@ -2726,9 +2999,9 @@
           }
           return `
             <div class="map-group">
-              <label class="embed-item ${item.visible ? 'active-embed' : ''}" title="${item.name}">
+              <label class="embed-item ${item.visible ? 'active-embed' : ''}" title="${escapeHtml(item.name)}">
                 <input type="checkbox" ${item.visible ? 'checked' : ''} onchange="togglePresetKmz('${item.id}', this.checked)">
-                <span>${item.name}</span>
+                <span>${escapeHtml(item.name)}</span>
               </label>
             </div>
           `;
@@ -2748,7 +3021,7 @@
                 ${ds.collapsed ? '▶' : '▼'}
               </button>
               <input type="checkbox" ${ds.visible ? 'checked' : ''} onchange="toggleDataset('${ds.id}', this.checked)">
-              <span class="map-group-name" onclick="toggleCollapse('${ds.id}')" title="${ds.name}">${ds.name}</span>
+              <span class="map-group-name" onclick="toggleCollapse('${ds.id}')" title="${escapeHtml(ds.name)}">${escapeHtml(ds.name)}</span>
               <button type="button" class="mini-btn" onclick="zoomToDataset('${ds.id}')" title="Phóng tới">🎯</button>
               <button type="button" class="mini-btn" onclick="removeDataset('${ds.id}')" title="Xóa">✕</button>
             </div>
@@ -2759,10 +3032,10 @@
             </div>
             <div class="sublayers-list ${ds.collapsed ? 'collapsed' : ''}">
               ${ds.subLayers.map(sub => `
-                <label class="sublayer-item" title="${sub.name}">
+                <label class="sublayer-item" title="${escapeHtml(sub.name)}">
                   <input type="checkbox" ${sub.visible ? 'checked' : ''} onchange="toggleSubLayer('${ds.id}', '${sub.id}', this.checked)">
-                  <span class="color-dot" style="background:${sub.color}"></span>
-                  <span>${sub.name}</span>
+                  <span class="color-dot" style="background:${escapeHtml(sub.color)}"></span>
+                  <span>${escapeHtml(sub.name)}</span>
                 </label>
               `).join('')}
             </div>
@@ -2774,9 +3047,9 @@
       if (EMBED_MAPS.length > 0) {
         html += `<div class="section-label">🌐 Google My Maps (Xem riêng)</div>`;
         html += `<div class="map-group">` + EMBED_MAPS.map(item => `
-          <label class="embed-item ${item.active ? 'active-embed' : ''}" title="${item.name}">
+          <label class="embed-item ${item.active ? 'active-embed' : ''}" title="${escapeHtml(item.name)}">
             <input type="checkbox" ${item.active ? 'checked' : ''} onchange="toggleEmbedMap('${item.id}', this.checked)">
-            <span>${item.name}</span>
+            <span>${escapeHtml(item.name)}</span>
           </label>
         `).join('') + `</div>`;
       }
@@ -2790,12 +3063,19 @@
     (async function restoreActivePresetsOnLoad() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY_PRESETS);
-        if (!raw) return;
+        if (raw === null) {
+          // Lần mở đầu tiên: tự động tải & phóng tới các lớp nền có defaultVisible: true (BandoDuan_Nafoods.kmz)
+          const defaults = PRESET_KMZ_MAPS.filter(p => p.defaultVisible);
+          for (const preset of defaults) {
+            await togglePresetKmz(preset.id, true, false, false);
+          }
+          return;
+        }
         const activeIds = JSON.parse(raw);
         if (!Array.isArray(activeIds) || activeIds.length === 0) return;
         for (const pid of activeIds) {
           if (PRESET_KMZ_MAPS.some(p => p.id === pid)) {
-            await togglePresetKmz(pid, true, true);
+            await togglePresetKmz(pid, true, true, false);
           }
         }
       } catch (e) {}
@@ -2910,10 +3190,22 @@
           sub.layer.eachLayer(imgOv => {
             if (imgOv.setOpacity) imgOv.setOpacity(opFloat);
           });
-        } else if (sub.layer.setStyle) {
-          sub.layer.setStyle({
-            opacity: opFloat,
-            fillOpacity: opFloat * 0.35
+          return;
+        }
+        if (sub.layer.eachLayer) {
+          sub.layer.eachLayer(lyr => {
+            if (lyr instanceof L.Marker) {
+              if (lyr.setOpacity) lyr.setOpacity(opFloat);
+            } else if (lyr.setStyle) {
+              const props = (lyr.feature && lyr.feature.properties) || {};
+              const baseStrokeOp = (typeof props['stroke-opacity'] === 'number') ? props['stroke-opacity'] : 1;
+              const hasFillOp = (typeof props['fill-opacity'] === 'number');
+              const baseFillOp = hasFillOp ? Math.min(0.75, props['fill-opacity'] * 1.4) : 0.35;
+              lyr.setStyle({
+                opacity: opFloat * baseStrokeOp,
+                fillOpacity: opFloat * baseFillOp
+              });
+            }
           });
         }
       });
@@ -2936,6 +3228,13 @@
       const numVal = Number(val);
       document.getElementById('opacityValue').textContent = numVal + '%';
       currentOpacity = numVal / 100;
+
+      EMBED_MAPS.forEach(item => {
+        if (item.active) {
+          const frame = document.getElementById('frame_' + item.id);
+          if (frame) frame.style.opacity = currentOpacity;
+        }
+      });
 
       mapDatasets.forEach(ds => {
         ds.opacity = numVal;
