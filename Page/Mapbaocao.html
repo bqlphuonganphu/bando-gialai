@@ -1751,11 +1751,11 @@
       }
     ];
 
-    const PANEL_SIZE_KEY      = "vn2000_layer_panel_size_mapbaocao";
-    const STORAGE_KEY_CONFIGS = "vn2000_file_configs_mapbaocao";
-    const STORAGE_KEY_PRESETS = "vn2000_active_presets_mapbaocao_v1";
-    const STORAGE_KEY_UI      = "vn2000_ui_state_mapbaocao_v1";
-    const IDB_NAME            = "VN2000_GIALAI_FILES_MAPBAOCAO_DB";
+    const PANEL_SIZE_KEY      = "vn2000_layer_panel_size_mapbaocao_page";
+    const STORAGE_KEY_CONFIGS = "vn2000_file_configs_mapbaocao_page";
+    const STORAGE_KEY_PRESETS = "vn2000_active_presets_mapbaocao_page_v1";
+    const STORAGE_KEY_UI      = "vn2000_ui_state_mapbaocao_page_v1";
+    const IDB_NAME            = "VN2000_GIALAI_FILES_MAPBAOCAO_PAGE_DB";
     const IDB_STORE           = "imported_files";
     const MAX_IDB_FILE_BYTES  = 45 * 1024 * 1024; // 45 MB / file để tránh đầy bộ nhớ điện thoại
     let isRestoringState      = false;
@@ -1768,160 +1768,100 @@
     // "./" trỏ cùng thư mục "Nafoods/", "../" trỏ lên thư mục gốc kho GitHub (tự dò dự phòng "./", "../", "../Data/").
     const PRESET_KMZ_MAPS = [
       {
-        id: "layer_1",
-        name: "1. Ranh giới các xã phường tỉnh Gia Lai",
+        id: "data_1",
+        name: "1. QHCHUNG_PLEIKU",
+        format: "kmz",
+        url: "../Data/1.QHCHUNG_PLEIKU.kmz",
+        defaultVisible: false,
+        loaded: false,
+        visible: false,
+        datasetId: null
+      },
+      {
+        id: "data_2",
+        name: "2. Phankhu_AnPhu",
+        format: "kmz",
+        url: "../Data/2.Phankhu_AnPhu.kmz",
+        defaultVisible: false,
+        loaded: false,
+        visible: false,
+        datasetId: null
+      },
+      {
+        id: "data_3",
+        name: "3. PKAP_du kien",
+        format: "kmz",
+        url: "../Data/3.PKAP_du kien.kmz",
+        defaultVisible: false,
+        loaded: false,
+        visible: false,
+        datasetId: null
+      },
+      {
+        id: "data_4",
+        name: "4. PKAP_Hanh",
+        format: "kmz",
+        url: "../Data/4.PKAP_Hanh.kmz",
+        defaultVisible: false,
+        loaded: false,
+        visible: false,
+        datasetId: null
+      },
+      {
+        id: "data_5",
+        name: "5. Ranhgioi_TDP_Lang",
+        format: "kmz",
+        url: "../Data/5.Ranhgioi_TDP_Lang.kmz",
+        defaultVisible: false,
+        loaded: false,
+        visible: false,
+        datasetId: null
+      },
+      {
+        id: "data_6",
+        name: "6. Bandocacduan_KGDT",
+        format: "kmz",
+        url: "../Data/6.Bandocacduan_KGDT.kmz",
+        defaultVisible: false,
+        loaded: false,
+        visible: false,
+        datasetId: null
+      },
+      {
+        id: "data_7",
+        name: "7. Quy hoach giao thong den nam 2030 Pleiku",
         format: "kml",
-        url: "../Data/1.Ranh gioi cac xa phuong tinh Gia Lai.kml",
+        url: "../Data/7.Quy hoach giao thong den nam 2030 Pleiku.kml",
         defaultVisible: false,
         loaded: false,
         visible: false,
         datasetId: null
       },
       {
-        id: "layer_2",
-        name: "2. Tỉnh Gia Lai",
+        id: "data_8",
+        name: "8. Ketnoigiaothong",
         format: "kmz",
-        url: "../Data/2.TinhGiaLai.kmz",
+        url: "../Data/8.Ketnoigiaothong.kmz",
         defaultVisible: false,
         loaded: false,
         visible: false,
         datasetId: null
       },
       {
-        id: "layer_3",
-        name: "3. (Chưa có file trong Data)",
+        id: "data_11",
+        name: "11. Quydat_NNCI_AnPhu",
         format: "kmz",
-        url: "../Data/3.kmz",
+        url: "../Data/11.Quydat_NNCI_AnPhu.kmz",
         defaultVisible: false,
         loaded: false,
         visible: false,
         datasetId: null
       },
       {
-        id: "layer_4",
-        name: "4. (Chưa có file trong Data)",
-        format: "kmz",
-        url: "../Data/4.kmz",
-        defaultVisible: false,
-        loaded: false,
-        visible: false,
-        datasetId: null
-      },
-      {
-        id: "layer_5",
-        name: "5. Quy hoạch lâm nghiệp",
+        id: "data_16",
+        name: "16. Ranh gioi cac xa phuong tinh Gia Lai",
         format: "kml",
-        url: "../Data/5.Quyhoachlamnghiep.kml",
-        defaultVisible: false,
-        loaded: false,
-        visible: false,
-        datasetId: null
-      },
-      {
-        id: "layer_6",
-        name: "6. Phân khu An Phú",
-        format: "kmz",
-        url: "../Data/6.Phankhu_AnPhu.kmz",
-        defaultVisible: false,
-        loaded: false,
-        visible: false,
-        datasetId: null
-      },
-      {
-        id: "layer_7",
-        name: "7. PKAP dự kiến",
-        format: "kmz",
-        url: "../Data/7.PKAP_du_kien.kmz",
-        defaultVisible: false,
-        loaded: false,
-        visible: false,
-        datasetId: null
-      },
-      {
-        id: "layer_8",
-        name: "8. PKAP Hạnh",
-        format: "kmz",
-        url: "../Data/8.PKAP_Hanh.kmz",
-        defaultVisible: false,
-        loaded: false,
-        visible: false,
-        datasetId: null
-      },
-      {
-        id: "layer_9",
-        name: "9. Kết nối giao thông",
-        format: "kmz",
-        url: "../Data/9.Ketnoigiaothong.kmz",
-        defaultVisible: false,
-        loaded: false,
-        visible: false,
-        datasetId: null
-      },
-      {
-        id: "layer_10",
-        name: "10. Quy hoạch giao thông đến năm 2030 Pleiku",
-        format: "kml",
-        url: "../Data/10.Quy hoach giao thong den nam 2030 Pleiku.kml",
-        defaultVisible: false,
-        loaded: false,
-        visible: false,
-        datasetId: null
-      },
-      {
-        id: "layer_11",
-        name: "11. Ranh giới các Dự án",
-        format: "kmz",
-        url: "../Data/11.Ranh gioi cac Du an.kmz",
-        defaultVisible: false,
-        loaded: false,
-        visible: false,
-        datasetId: null
-      },
-      {
-        id: "layer_12",
-        name: "12. Ranh giới TDP Làng",
-        format: "kmz",
-        url: "../Data/12.Ranhgioi_TDP_Lang.kmz",
-        defaultVisible: false,
-        loaded: false,
-        visible: false,
-        datasetId: null
-      },
-      {
-        id: "layer_13",
-        name: "13. Bản đồ các dự án KGĐT",
-        format: "kmz",
-        url: "../Data/13.Bandocacduan_KGDT.kmz",
-        defaultVisible: false,
-        loaded: false,
-        visible: false,
-        datasetId: null
-      },
-      {
-        id: "layer_14",
-        name: "14. Quỹ đất 5% An Phú",
-        format: "kmz",
-        url: "../Data/14.Quydat_5%_AnPhu.kmz",
-        defaultVisible: false,
-        loaded: false,
-        visible: false,
-        datasetId: null
-      },
-      {
-        id: "layer_15",
-        name: "15. Đất đấu giá 1",
-        format: "kmz",
-        url: "../Data/15.Datdaugia1.kmz",
-        defaultVisible: false,
-        loaded: false,
-        visible: false,
-        datasetId: null
-      },
-      {
-        id: "layer_16",
-        name: "16. Đất đấu giá 2",
-        format: "kmz",
-        url: "../Data/16.Datdaugia2.kmz",
+        url: "../Data/16.Ranh gioi cac xa phuong tinh Gia Lai.kml",
         defaultVisible: false,
         loaded: false,
         visible: false,
