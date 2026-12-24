@@ -692,6 +692,39 @@
     cursor: pointer;
   }
 
+  .sublayer-order-btns {
+    display: inline-flex;
+    flex-direction: column;
+    gap: 0;
+    flex: 0 0 auto;
+    margin-left: 2px;
+  }
+
+  .sublayer-order-btn {
+    border: none;
+    background: transparent;
+    color: #9aa0a6;
+    font-size: 7px;
+    line-height: 1;
+    padding: 0 2px;
+    cursor: pointer;
+    height: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .sublayer-order-btn:hover:not(:disabled) {
+    color: #1a73e8;
+    background: #e8f0fe;
+    border-radius: 2px;
+  }
+
+  .sublayer-order-btn:disabled {
+    opacity: 0.22;
+    cursor: default;
+  }
+
   /* Biểu tượng màu cố định kích thước nhỏ gọn, KHÔNG bị giãn khi kéo rộng bảng lớp */
   .color-dot {
     display: inline-block;
@@ -1119,17 +1152,17 @@
   }
 
   .parcel-edge-label {
-    background: rgba(255, 255, 255, 0.93);
+    background: rgba(255, 255, 255, 0.92);
     color: #b31412;
-    border: 1.5px solid rgba(217, 48, 37, 0.8);
-    border-radius: 4px;
-    padding: 1px 4px;
+    border: 1px solid rgba(217, 48, 37, 0.72);
+    border-radius: 3px;
+    padding: 0.5px 3.5px;
     font-family: Consolas, Monaco, monospace;
-    font-size: 13px;
-    font-weight: 800;
-    line-height: 1.25;
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1.2;
     white-space: nowrap;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.32);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
     pointer-events: none;
     display: inline-block;
     transform-origin: center center;
@@ -1147,34 +1180,34 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    background: rgba(255, 255, 255, 0.94);
+    background: rgba(255, 255, 255, 0.96);
     color: #0d47a1;
-    border: 1.5px solid #1a73e8;
-    border-radius: 6px;
-    padding: 2px 7px;
+    border: 2px solid #1a73e8;
+    border-radius: 7px;
+    padding: 3px 9px;
     font-family: Consolas, Monaco, monospace;
-    font-size: 12px;
-    font-weight: bold;
-    line-height: 1.2;
+    font-size: 15px;
+    font-weight: 800;
+    line-height: 1.18;
     white-space: nowrap;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.34);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.38);
     pointer-events: none;
     transform: translate(-50%, -50%);
     text-align: center;
-    letter-spacing: 0.1px;
+    letter-spacing: 0.15px;
   }
 
   .parcel-area-label.size-sm {
-    font-size: 9.5px;
-    padding: 1px 4px;
-    border-width: 1px;
-    border-radius: 4px;
+    font-size: 12px;
+    padding: 1.5px 6px;
+    border-width: 1.5px;
+    border-radius: 5px;
   }
 
   .parcel-area-label.size-lg {
-    font-size: 13.5px;
-    padding: 3px 9px;
-    border-radius: 7px;
+    font-size: 18px;
+    padding: 4px 11px;
+    border-radius: 8px;
   }
 
   .parcel-area-label .area-sub {
@@ -2366,14 +2399,13 @@
       return 'Chạm/nhấp lên bản đồ để thêm điểm đo';
     }
 
-    // Cỡ chữ nhãn cạnh tự động LỚN LÊN khi phóng to bản đồ (zoom) để luôn rõ nét ở mọi tỷ lệ
+    // Cỡ chữ nhãn cạnh gọn nhỏ hơn diện tích nhưng vẫn phóng to theo mức zoom
     function getZoomScaledEdgeFontSize(screenLen) {
       const z = map.getZoom();
-      // Zoom 15 -> 10px, 16 -> 11.5px, 17 -> 13px, 18 -> 15px, 19 -> 17px, 20 -> 19px, 21 -> 21px
-      let fontSize = 10 + (z - 15) * 1.85;
-      fontSize = Math.max(10, Math.min(22, fontSize));
-      // Nếu cạnh đang quá ngắn trên màn hình thì giảm nhẹ để không đè lên đỉnh
-      if (screenLen < 55) fontSize = Math.min(fontSize, Math.max(10, screenLen * 0.22));
+      // Zoom 15 -> 8.5px, 16 -> 9.5px, 17 -> 10.5px, 18 -> 11.8px, 19 -> 13px, 20 -> 14.2px, 21 -> 15.5px
+      let fontSize = 8.5 + (z - 15) * 1.18;
+      fontSize = Math.max(8.5, Math.min(16, fontSize));
+      if (screenLen < 50) fontSize = Math.min(fontSize, Math.max(8.5, screenLen * 0.20));
       return Number(fontSize.toFixed(1));
     }
 
@@ -2432,9 +2464,9 @@
           iconAnchor: [0, 0]
         });
       }
-      const fs = placement.fontSize || 13;
-      const padV = fs >= 16 ? 2 : 1;
-      const padH = fs >= 16 ? 6 : 4;
+      const fs = placement.fontSize || 10.5;
+      const padV = fs >= 13.5 ? 1.5 : 0.5;
+      const padH = fs >= 13.5 ? 5 : 3.5;
       return L.divIcon({
         className: 'parcel-edge-label-wrap',
         html: `<span class="parcel-edge-label" style="font-size:${fs}px;padding:${padV}px ${padH}px;transform:translate(-50%,-50%) rotate(${placement.angleDeg}deg);">${placement.text}</span>`,
@@ -2562,13 +2594,15 @@
           iconAnchor: [0, 0]
         });
       }
+      const z = map.getZoom();
+      const baseAreaPx = Math.max(13, Math.min(22, 14.5 + (z - 16) * 1.45));
       const sizeCls = maxDimPx < 85 ? 'size-sm' : (maxDimPx >= 170 ? 'size-lg' : '');
       const haSub = (areaM2 >= 10000 && maxDimPx >= 95)
         ? `<span class="area-sub">(${(areaM2 / 10000).toFixed(4)} ha)</span>`
         : '';
       return L.divIcon({
         className: 'parcel-area-label-wrap',
-        html: `<div class="parcel-area-label ${sizeCls}"><span>${formatAreaNumber(areaM2)} m²</span>${haSub}</div>`,
+        html: `<div class="parcel-area-label ${sizeCls}" style="font-size:${baseAreaPx.toFixed(1)}px;"><span>${formatAreaNumber(areaM2)} m²</span>${haSub}</div>`,
         iconSize: [0, 0],
         iconAnchor: [0, 0]
       });
@@ -3882,11 +3916,13 @@
       ds.subLayers.forEach(sub => {
         if (sub.customColor) subColors[sub.name] = sub.customColor;
       });
+      const subOrder = ds.subLayers.map(sub => sub.name);
       configs[getDatasetConfigKey(ds)] = {
         opacity: ds.opacity ?? 70,
         collapsed: !!ds.collapsed,
         subLayers: subMap,
-        subColors: subColors
+        subColors: subColors,
+        subOrder: subOrder
       };
       saveAllFileConfigs(configs);
     }
@@ -3927,6 +3963,9 @@
             applySubLayerColor(sub, col, true);
           }
         });
+      }
+      if (Array.isArray(saved.subOrder) && saved.subOrder.length > 0) {
+        applySubLayerOrderToDataset(ds, saved.subOrder);
       }
       return true;
     }
@@ -5094,6 +5133,67 @@
       saveAppState();
     }
 
+    function syncDatasetZOrder(ds) {
+      if (!ds || !Array.isArray(ds.subLayers)) return;
+      const total = ds.subLayers.length;
+      // Phần tử đầu danh sách (index 0) nằm TRÊN CÙNG trên bản đồ; phần tử cuối nằm DƯỚI CÙNG
+      ds.subLayers.forEach((sub, idx) => {
+        const z = (total - idx) * 10;
+        if (sub.type === 'image') {
+          if (sub.layer && sub.layer.eachLayer) {
+            sub.layer.eachLayer(imgOv => {
+              if (imgOv.setZIndex) imgOv.setZIndex(z);
+            });
+          }
+          return;
+        }
+        if (sub.layer && sub.layer.eachLayer) {
+          sub.layer.eachLayer(lyr => {
+            if (lyr instanceof L.Marker && lyr.setZIndexOffset) {
+              lyr.setZIndexOffset(z);
+            } else if (lyr.bringToFront && sub.visible && map.hasLayer(sub.layer)) {
+              // Giữ thứ tự xếp chồng theo chiều từ dưới lên trên
+            }
+          });
+        }
+      });
+      // Đưa các lớp từ dưới lên trên theo đúng thứ tự ngược của ds.subLayers
+      for (let i = total - 1; i >= 0; i--) {
+        const sub = ds.subLayers[i];
+        if (!sub || !sub.visible || sub.type === 'image' || !map.hasLayer(sub.layer)) continue;
+        if (sub.layer.bringToFront) sub.layer.bringToFront();
+      }
+    }
+
+    function applySubLayerOrderToDataset(ds, orderNames) {
+      if (!ds || !Array.isArray(ds.subLayers) || !Array.isArray(orderNames)) return;
+      const rank = new Map();
+      orderNames.forEach((nm, i) => {
+        if (!rank.has(nm)) rank.set(nm, i);
+      });
+      ds.subLayers.sort((a, b) => {
+        const ra = rank.has(a.name) ? rank.get(a.name) : 99999;
+        const rb = rank.has(b.name) ? rank.get(b.name) : 99999;
+        return ra - rb;
+      });
+      syncDatasetZOrder(ds);
+    }
+
+    function moveSubLayer(dsId, subId, delta) {
+      const ds = mapDatasets.find(d => d.id === dsId);
+      if (!ds) return;
+      const idx = ds.subLayers.findIndex(s => s.id === subId);
+      if (idx === -1) return;
+      const nextIdx = idx + delta;
+      if (nextIdx < 0 || nextIdx >= ds.subLayers.length) return;
+      const [item] = ds.subLayers.splice(idx, 1);
+      ds.subLayers.splice(nextIdx, 0, item);
+      syncDatasetZOrder(ds);
+      saveDatasetConfig(ds);
+      renderLayerPanel();
+      saveAppStateDebounced(150);
+    }
+
     function renderLayerPanel() {
       const listEl = document.getElementById('layerList');
       let html = '';
@@ -5124,7 +5224,7 @@
                   <span class="op-val" id="opVal_${ds.id}">${ds.opacity ?? 70}%</span>
                 </div>
                 <div class="sublayers-list ${ds.collapsed ? 'collapsed' : ''}">
-                  ${ds.subLayers.map(sub => {
+                  ${ds.subLayers.map((sub, subIdx) => {
                     const safeSub = escapeHtml(sub.name);
                     const pickerHtml = sub.type === 'image'
                       ? `<span class="color-dot" style="background:${escapeHtml(sub.color)}" title="Lớp ảnh nền (không đổi màu vector)"></span>`
@@ -5134,6 +5234,10 @@
                         <input type="checkbox" id="chk_${sub.id}" ${sub.visible ? 'checked' : ''} onchange="toggleSubLayer('${ds.id}', '${sub.id}', this.checked)">
                         ${pickerHtml}
                         <label for="chk_${sub.id}" class="sublayer-name" title="${safeSub}">${safeSub}</label>
+                        <div class="sublayer-order-btns" onclick="event.stopPropagation()">
+                          <button type="button" class="sublayer-order-btn" title="Chuyển lớp lên trên" ${subIdx === 0 ? 'disabled' : ''} onclick="moveSubLayer('${ds.id}', '${sub.id}', -1)">▲</button>
+                          <button type="button" class="sublayer-order-btn" title="Chuyển lớp xuống dưới" ${subIdx === ds.subLayers.length - 1 ? 'disabled' : ''} onclick="moveSubLayer('${ds.id}', '${sub.id}', 1)">▼</button>
+                        </div>
                       </div>
                     `;
                   }).join('')}
@@ -5175,7 +5279,7 @@
               <span class="op-val" id="opVal_${ds.id}">${ds.opacity ?? 70}%</span>
             </div>
                 <div class="sublayers-list ${ds.collapsed ? 'collapsed' : ''}">
-                  ${ds.subLayers.map(sub => {
+                  ${ds.subLayers.map((sub, subIdx) => {
                     const safeSub = escapeHtml(sub.name);
                     const pickerHtml = sub.type === 'image'
                       ? `<span class="color-dot" style="background:${escapeHtml(sub.color)}" title="Lớp ảnh nền (không đổi màu vector)"></span>`
@@ -5185,6 +5289,10 @@
                         <input type="checkbox" id="chk_${sub.id}" ${sub.visible ? 'checked' : ''} onchange="toggleSubLayer('${ds.id}', '${sub.id}', this.checked)">
                         ${pickerHtml}
                         <label for="chk_${sub.id}" class="sublayer-name" title="${safeSub}">${safeSub}</label>
+                        <div class="sublayer-order-btns" onclick="event.stopPropagation()">
+                          <button type="button" class="sublayer-order-btn" title="Chuyển lớp lên trên" ${subIdx === 0 ? 'disabled' : ''} onclick="moveSubLayer('${ds.id}', '${sub.id}', -1)">▲</button>
+                          <button type="button" class="sublayer-order-btn" title="Chuyển lớp xuống dưới" ${subIdx === ds.subLayers.length - 1 ? 'disabled' : ''} onclick="moveSubLayer('${ds.id}', '${sub.id}', 1)">▼</button>
+                        </div>
                       </div>
                     `;
                   }).join('')}
@@ -5380,6 +5488,7 @@
           if (map.hasLayer(sub.layer)) map.removeLayer(sub.layer);
         }
       });
+      syncDatasetZOrder(ds);
       saveDatasetConfig(ds);
       if (ds.presetId) saveActivePresets();
       renderLayerPanel();
@@ -5401,6 +5510,7 @@
         if (map.hasLayer(sub.layer)) map.removeLayer(sub.layer);
       }
 
+      syncDatasetZOrder(ds);
       ds.visible = ds.subLayers.some(s => s.visible);
       if (ds.presetId) {
         const p = PRESET_KMZ_MAPS.find(item => item.id === ds.presetId);
