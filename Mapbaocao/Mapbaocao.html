@@ -1768,20 +1768,10 @@
     // "./" trỏ cùng thư mục "Nafoods/", "../" trỏ lên thư mục gốc kho GitHub (tự dò dự phòng "./", "../", "../Data/").
     const PRESET_KMZ_MAPS = [
       {
-        id: "kmz_mapbaocao_main",
-        name: "Bản đồ Báo cáo (nền chính)",
-        format: "kmz",
-        url: "./BandoBaoCao.kmz",
-        defaultVisible: true,
-        loaded: false,
-        visible: false,
-        datasetId: null
-      },
-      {
         id: "kmz_duan_nafoods",
         name: "Bản đồ Dự án Nafoods (tham chiếu)",
         format: "kmz",
-        url: "./BandoDuan_Nafoods.kmz",
+        url: "../BandoDuan_Nafoods.kmz",
         defaultVisible: false,
         loaded: false,
         visible: false,
