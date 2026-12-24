@@ -1769,9 +1769,9 @@
     const PRESET_KMZ_MAPS = [
       {
         id: "kmz_duan_nafoods",
-        name: "Bản đồ Dự án Nafoods (tham chiếu)",
+        name: "Bản đồ Dự án Nafoods (nền chính)",
         format: "kmz",
-        url: "../BandoDuan_Nafoods.kmz",
+        url: "./nafoods/BandoDuan_Nafoods.kmz",
         defaultVisible: false,
         loaded: false,
         visible: false,
@@ -5421,6 +5421,7 @@
       const list = [trimmed];
       if (trimmed.startsWith('./')) {
         list.push('../' + cleanName);
+        if (/^nafoods\//i.test(cleanName)) list.push('./' + cleanName.replace(/^nafoods\//i, 'Nafoods/'));
         if (!/^data\//i.test(cleanName)) list.push('../Data/' + cleanName);
       } else if (trimmed.startsWith('../')) {
         list.push('./' + cleanName);
@@ -5920,10 +5921,6 @@
           const defaults = PRESET_KMZ_MAPS.filter(p => p.defaultVisible);
           for (const preset of defaults) {
             await togglePresetKmz(preset.id, true, true, false);
-          }
-          if (mapDatasets.length === 0) {
-            const fallback = PRESET_KMZ_MAPS.find(p => p.id === "kmz_duan_nafoods");
-            if (fallback) await togglePresetKmz(fallback.id, true, true, false);
           }
         } else if (rawPresets !== null) {
           const activeIds = JSON.parse(rawPresets || '[]');
