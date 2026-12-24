@@ -879,22 +879,23 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 6px;
+    gap: 4px;
     font-size: 10px;
     font-weight: bold;
     color: #3c4043;
     background: #f8f9fa;
     border: 1px solid #e8eaed;
     border-radius: 6px;
-    padding: 4px 7px;
+    padding: 4px 6px;
   }
 
   .parcel-toggles label {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 3px;
     cursor: pointer;
     user-select: none;
+    white-space: nowrap;
   }
 
   .parcel-subtabs {
@@ -1118,21 +1119,69 @@
   }
 
   .parcel-edge-label {
-    background: rgba(255, 255, 255, 0.88);
+    background: rgba(255, 255, 255, 0.93);
     color: #b31412;
-    border: 1px solid rgba(217, 48, 37, 0.65);
-    border-radius: 3px;
-    padding: 0 3px;
+    border: 1.5px solid rgba(217, 48, 37, 0.8);
+    border-radius: 4px;
+    padding: 1px 4px;
     font-family: Consolas, Monaco, monospace;
-    font-size: 9.5px;
-    font-weight: bold;
-    line-height: 1.35;
+    font-size: 13px;
+    font-weight: 800;
+    line-height: 1.25;
     white-space: nowrap;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.32);
     pointer-events: none;
     display: inline-block;
     transform-origin: center center;
     will-change: transform;
+  }
+
+  /* Nhãn diện tích (m²) nằm chính giữa thửa đất đã chọn / đang vẽ */
+  .parcel-area-label-wrap {
+    pointer-events: none;
+    overflow: visible !important;
+  }
+
+  .parcel-area-label {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.94);
+    color: #0d47a1;
+    border: 1.5px solid #1a73e8;
+    border-radius: 6px;
+    padding: 2px 7px;
+    font-family: Consolas, Monaco, monospace;
+    font-size: 12px;
+    font-weight: bold;
+    line-height: 1.2;
+    white-space: nowrap;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.34);
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    letter-spacing: 0.1px;
+  }
+
+  .parcel-area-label.size-sm {
+    font-size: 9.5px;
+    padding: 1px 4px;
+    border-width: 1px;
+    border-radius: 4px;
+  }
+
+  .parcel-area-label.size-lg {
+    font-size: 13.5px;
+    padding: 3px 9px;
+    border-radius: 7px;
+  }
+
+  .parcel-area-label .area-sub {
+    font-size: 0.76em;
+    font-weight: bold;
+    color: #3c4043;
+    margin-top: 1px;
   }
 
   .popup-parcel-btn {
@@ -1274,11 +1323,15 @@
           <div class="parcel-toggles">
             <label title="Ẩn/hiện số thứ tự đỉnh 1, 2, 3... trên bản đồ">
               <input type="checkbox" id="chkShowVertices" checked onchange="toggleParcelOption('vertices', this.checked)">
-              <span>Đỉnh (1,2,3...)</span>
+              <span>Đỉnh</span>
             </label>
             <label title="Ẩn/hiện kích thước từng cạnh song song theo cạnh thửa (m)">
               <input type="checkbox" id="chkShowEdges" checked onchange="toggleParcelOption('edges', this.checked)">
               <span>Cạnh (m)</span>
+            </label>
+            <label title="Ẩn/hiện nhãn diện tích (m²) nằm chính giữa thửa đất">
+              <input type="checkbox" id="chkShowArea" checked onchange="toggleParcelOption('area', this.checked)">
+              <span>DT (m²)</span>
             </label>
           </div>
 
@@ -2246,6 +2299,7 @@
     let measureLayerGroup = L.layerGroup().addTo(map);
     let showParcelVertices = true;
     let showParcelEdges = true;
+    let showParcelArea = true;
     let parcelTableTab = 'edges';
     let parcelFillColor = '#ffc107';
     let parcelFillOpacity = 0.42;
@@ -2253,6 +2307,7 @@
     let parcelRegCounter = 1;
     let lastParcelShapeLayer = null;
     let parcelEdgeMarkers = [];
+    let parcelAreaMarker = null;
     let matchedParcelInfoHtml = '';
     let lastClickedPopupLatLng = null;
     let lastAddedPtTime = 0;
@@ -2311,6 +2366,17 @@
       return 'Chạm/nhấp lên bản đồ để thêm điểm đo';
     }
 
+    // Cỡ chữ nhãn cạnh tự động LỚN LÊN khi phóng to bản đồ (zoom) để luôn rõ nét ở mọi tỷ lệ
+    function getZoomScaledEdgeFontSize(screenLen) {
+      const z = map.getZoom();
+      // Zoom 15 -> 10px, 16 -> 11.5px, 17 -> 13px, 18 -> 15px, 19 -> 17px, 20 -> 19px, 21 -> 21px
+      let fontSize = 10 + (z - 15) * 1.85;
+      fontSize = Math.max(10, Math.min(22, fontSize));
+      // Nếu cạnh đang quá ngắn trên màn hình thì giảm nhẹ để không đè lên đỉnh
+      if (screenLen < 55) fontSize = Math.min(fontSize, Math.max(10, screenLen * 0.22));
+      return Number(fontSize.toFixed(1));
+    }
+
     // Tính vị trí đặt nhãn (song song + lệch nhẹ ra ngoài đường biên để không đè lên nét vẽ & đỉnh) và góc xoay đọc xuôi
     function computeEdgeLabelPlacement(latLngA, latLngB, outwardSign = 1, distM = 0) {
       const pA = map.latLngToLayerPoint(latLngA);
@@ -2318,6 +2384,7 @@
       const dx = pB.x - pA.x;
       const dy = pB.y - pA.y;
       const screenLen = Math.hypot(dx, dy);
+      const fontSize = getZoomScaledEdgeFontSize(screenLen);
 
       let angleDeg = Math.atan2(dy, dx) * 180 / Math.PI;
       if (angleDeg > 90) angleDeg -= 180;
@@ -2330,7 +2397,7 @@
       if (screenLen > 1) {
         const nx = -dy / screenLen;
         const ny = dx / screenLen;
-        const offsetPx = screenLen < 38 ? 11 : 9;
+        const offsetPx = Math.max(10, Math.round(fontSize * 0.98));
         offsetX = nx * offsetPx * outwardSign;
         offsetY = ny * offsetPx * outwardSign;
       }
@@ -2339,6 +2406,7 @@
         latlng: map.layerPointToLatLng(L.point(midX + offsetX, midY + offsetY)),
         angleDeg: Number(angleDeg.toFixed(2)),
         screenLen: screenLen,
+        fontSize: fontSize,
         text: formatMeterVal(distM)
       };
     }
@@ -2356,7 +2424,7 @@
     }
 
     function buildEdgeLabelIcon(placement) {
-      if (placement.screenLen < 20) {
+      if (placement.screenLen < 18) {
         return L.divIcon({
           className: 'parcel-edge-label-wrap',
           html: '',
@@ -2364,9 +2432,143 @@
           iconAnchor: [0, 0]
         });
       }
+      const fs = placement.fontSize || 13;
+      const padV = fs >= 16 ? 2 : 1;
+      const padH = fs >= 16 ? 6 : 4;
       return L.divIcon({
         className: 'parcel-edge-label-wrap',
-        html: `<span class="parcel-edge-label" style="transform:translate(-50%,-50%) rotate(${placement.angleDeg}deg);">${placement.text}</span>`,
+        html: `<span class="parcel-edge-label" style="font-size:${fs}px;padding:${padV}px ${padH}px;transform:translate(-50%,-50%) rotate(${placement.angleDeg}deg);">${placement.text}</span>`,
+        iconSize: [0, 0],
+        iconAnchor: [0, 0]
+      });
+    }
+
+    function signedDistToPolygonXY(px, py, poly) {
+      let minD2 = Infinity;
+      const n = poly.length;
+      for (let i = 0; i < n; i++) {
+        const ax = poly[i][0], ay = poly[i][1];
+        const bx = poly[(i + 1) % n][0], by = poly[(i + 1) % n][1];
+        const dx = bx - ax, dy = by - ay;
+        const l2 = dx * dx + dy * dy;
+        let d2;
+        if (l2 < 1e-12) {
+          d2 = (px - ax) * (px - ax) + (py - ay) * (py - ay);
+        } else {
+          const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2));
+          const qx = ax + t * dx, qy = ay + t * dy;
+          d2 = (px - qx) * (px - qx) + (py - qy) * (py - qy);
+        }
+        if (d2 < minD2) minD2 = d2;
+      }
+      const d = Math.sqrt(minD2);
+      return pointInRingXY(px, py, poly) ? d : -d;
+    }
+
+    // Tìm tâm đặt nhãn diện tích luôn nằm đẹp BÊN TRONG giữa thửa (ưu tiên trọng tâm; nếu thửa lõm/chữ L/chữ C dùng điểm sâu nhất)
+    function computeParcelLabelCenter(vnPts) {
+      const n = vnPts.length;
+      if (n === 0) return null;
+      if (n < 3) {
+        const avgX = vnPts.reduce((s, p) => s + p[0], 0) / n;
+        const avgY = vnPts.reduce((s, p) => s + p[1], 0) / n;
+        const [lng, lat] = proj4(VN2000_GIALAI, 'EPSG:4326', [avgX, avgY]);
+        return L.latLng(lat, lng);
+      }
+
+      let a2 = 0, cx = 0, cy = 0;
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (let i = 0; i < n; i++) {
+        const x0 = vnPts[i][0], y0 = vnPts[i][1];
+        const x1 = vnPts[(i + 1) % n][0], y1 = vnPts[(i + 1) % n][1];
+        const cross = x0 * y1 - x1 * y0;
+        a2 += cross;
+        cx += (x0 + x1) * cross;
+        cy += (y0 + y1) * cross;
+        if (x0 < minX) minX = x0;
+        if (x0 > maxX) maxX = x0;
+        if (y0 < minY) minY = y0;
+        if (y0 > maxY) maxY = y0;
+      }
+
+      let cd = -1;
+      if (Math.abs(a2) > 1e-9) {
+        cx /= (3 * a2);
+        cy /= (3 * a2);
+        cd = signedDistToPolygonXY(cx, cy, vnPts);
+      } else {
+        cx = (minX + maxX) / 2;
+        cy = (minY + maxY) / 2;
+      }
+
+      // Quét lưới 12x12 + tinh chỉnh 2 bước để đảm bảo với thửa chữ L, chữ U nhãn vẫn nằm trọn bên trong
+      let bestX = cx, bestY = cy, bestD = cd;
+      const gridN = 12;
+      const stepX = (maxX - minX) / gridN || 1;
+      const stepY = (maxY - minY) / gridN || 1;
+      for (let ix = 1; ix < gridN; ix++) {
+        const gx = minX + ix * stepX;
+        for (let iy = 1; iy < gridN; iy++) {
+          const gy = minY + iy * stepY;
+          const d = signedDistToPolygonXY(gx, gy, vnPts);
+          if (d > bestD) {
+            bestD = d; bestX = gx; bestY = gy;
+          }
+        }
+      }
+      let rx = stepX, ry = stepY;
+      for (let r = 0; r < 2; r++) {
+        rx *= 0.5; ry *= 0.5;
+        const bx0 = bestX, by0 = bestY;
+        for (let ox = -1; ox <= 1; ox++) {
+          for (let oy = -1; oy <= 1; oy++) {
+            if (ox === 0 && oy === 0) continue;
+            const tx = bx0 + ox * rx, ty = by0 + oy * ry;
+            const d = signedDistToPolygonXY(tx, ty, vnPts);
+            if (d > bestD) {
+              bestD = d; bestX = tx; bestY = ty;
+            }
+          }
+        }
+      }
+
+      const useCentroid = (cd > 0 && cd >= 0.72 * bestD);
+      const fx = useCentroid ? cx : bestX;
+      const fy = useCentroid ? cy : bestY;
+      const [lng, lat] = proj4(VN2000_GIALAI, 'EPSG:4326', [fx, fy]);
+      if (isNaN(lat) || isNaN(lng)) return null;
+      return L.latLng(lat, lng);
+    }
+
+    function getPolygonScreenMaxDim(points) {
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (let i = 0; i < points.length; i++) {
+        const p = map.latLngToLayerPoint(points[i]);
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.y > maxY) maxY = p.y;
+      }
+      return Math.max(maxX - minX, maxY - minY);
+    }
+
+    function buildAreaLabelIcon(areaM2, points) {
+      const maxDimPx = getPolygonScreenMaxDim(points);
+      if (maxDimPx < 36) {
+        return L.divIcon({
+          className: 'parcel-area-label-wrap',
+          html: '',
+          iconSize: [0, 0],
+          iconAnchor: [0, 0]
+        });
+      }
+      const sizeCls = maxDimPx < 85 ? 'size-sm' : (maxDimPx >= 170 ? 'size-lg' : '');
+      const haSub = (areaM2 >= 10000 && maxDimPx >= 95)
+        ? `<span class="area-sub">(${(areaM2 / 10000).toFixed(4)} ha)</span>`
+        : '';
+      return L.divIcon({
+        className: 'parcel-area-label-wrap',
+        html: `<div class="parcel-area-label ${sizeCls}"><span>${formatAreaNumber(areaM2)} m²</span>${haSub}</div>`,
         iconSize: [0, 0],
         iconAnchor: [0, 0]
       });
@@ -2414,15 +2616,17 @@
       }
 
       let areaM2 = 0;
+      let centerLatLng = null;
       if (n >= 3) {
         for (let i = 0; i < n; i++) {
           const j = (i + 1) % n;
           areaM2 += vnPts[i][0] * vnPts[j][1] - vnPts[j][0] * vnPts[i][1];
         }
         areaM2 = Math.abs(areaM2) / 2;
+        centerLatLng = computeParcelLabelCenter(vnPts);
       }
 
-      return { vnPts, edges, perimeterM, areaM2 };
+      return { vnPts, edges, perimeterM, areaM2, centerLatLng };
     }
 
     // ---------------------------------------------------------
@@ -2708,67 +2912,101 @@
 
       const lotNameRegex = /thửa|thua|lô\b|parcel|lot\b|plot\b/i;
 
+      function visitLayerRecursive(lyr, isLotLayer) {
+        if (!lyr) return;
+        const feat = lyr.feature;
+        if (feat && feat.geometry) {
+          const g = feat.geometry;
+          const props = feat.properties || {};
+
+          if (g.type === 'LineString') {
+            pushCoordLineSegments(g.coordinates, proj, allLineSegs);
+            if (isLotLayer) pushCoordLineSegments(g.coordinates, proj, lotLineSegs);
+            // Nếu LineString tự khép kín (đầu trùng cuối <= 0.5m) thì coi luôn là 1 vùng ứng viên (hữu ích cho file CAD/DXF/KML ranh dự án lớn)
+            if (Array.isArray(g.coordinates) && g.coordinates.length >= 4) {
+              const ringXY = g.coordinates.map(c => proj.toXY(Number(c[0]), Number(c[1])));
+              const first = ringXY[0], last = ringXY[ringXY.length - 1];
+              if (Math.hypot(first[0] - last[0], first[1] - last[1]) <= 0.5) {
+                ringXY.pop();
+                if (ringXY.length >= 3 && pointInRingXY(0, 0, ringXY)) {
+                  const area = Math.abs(signedArea2XY(ringXY)) / 2;
+                  if (area > 1.0) {
+                    polyCandidates.push({ area, poly: ringXY, props, source: 'closed_line' });
+                  }
+                }
+              }
+            }
+          } else if (g.type === 'MultiLineString' && Array.isArray(g.coordinates)) {
+            g.coordinates.forEach(arr => {
+              pushCoordLineSegments(arr, proj, allLineSegs);
+              if (isLotLayer) pushCoordLineSegments(arr, proj, lotLineSegs);
+              if (Array.isArray(arr) && arr.length >= 4) {
+                const ringXY = arr.map(c => proj.toXY(Number(c[0]), Number(c[1])));
+                const first = ringXY[0], last = ringXY[ringXY.length - 1];
+                if (Math.hypot(first[0] - last[0], first[1] - last[1]) <= 0.5) {
+                  ringXY.pop();
+                  if (ringXY.length >= 3 && pointInRingXY(0, 0, ringXY)) {
+                    const area = Math.abs(signedArea2XY(ringXY)) / 2;
+                    if (area > 1.0) {
+                      polyCandidates.push({ area, poly: ringXY, props, source: 'closed_line' });
+                    }
+                  }
+                }
+              }
+            });
+          } else if (g.type === 'Polygon' || g.type === 'MultiPolygon') {
+            const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
+            polys.forEach(rings => {
+              if (!Array.isArray(rings) || !rings[0]) return;
+              const outerXY = rings[0].map(c => proj.toXY(Number(c[0]), Number(c[1])));
+              if (outerXY.length < 3) return;
+              if (Math.hypot(outerXY[0][0] - outerXY[outerXY.length - 1][0], outerXY[0][1] - outerXY[outerXY.length - 1][1]) < 0.05) {
+                outerXY.pop();
+              }
+              if (outerXY.length < 3) return;
+              if (!pointInRingXY(0, 0, outerXY)) return;
+              let inHole = false;
+              for (let h = 1; h < rings.length; h++) {
+                const holeXY = rings[h].map(c => proj.toXY(Number(c[0]), Number(c[1])));
+                if (holeXY.length >= 3 && pointInRingXY(0, 0, holeXY)) { inHole = true; break; }
+              }
+              if (inHole) return;
+              const area = Math.abs(signedArea2XY(outerXY)) / 2;
+              if (area > 1.0) {
+                polyCandidates.push({ area, poly: outerXY, props, source: 'polygon' });
+              }
+            });
+          } else if (g.type === 'Point' && Array.isArray(g.coordinates) && g.coordinates.length >= 2) {
+            const pXY = proj.toXY(Number(g.coordinates[0]), Number(g.coordinates[1]));
+            if (Math.abs(pXY[0]) <= 350 && Math.abs(pXY[1]) <= 350) {
+              pointPins.push({ xy: pXY, props });
+            }
+          }
+          return;
+        }
+        if (lyr.eachLayer) {
+          lyr.eachLayer(child => visitLayerRecursive(child, isLotLayer));
+        }
+      }
+
       mapDatasets.forEach(ds => {
         if (!ds.visible) return;
         ds.subLayers.forEach(sub => {
-          if (!sub.visible || sub.type === 'image' || !sub.layer || !sub.layer.eachLayer) return;
-          const isLotLayer = lotNameRegex.test(sub.name || '');
-
-          sub.layer.eachLayer(lyr => {
-            const feat = lyr.feature;
-            if (!feat || !feat.geometry) return;
-            const g = feat.geometry;
-            const props = feat.properties || {};
-
-            if (g.type === 'LineString') {
-              pushCoordLineSegments(g.coordinates, proj, allLineSegs);
-              if (isLotLayer) pushCoordLineSegments(g.coordinates, proj, lotLineSegs);
-            } else if (g.type === 'MultiLineString' && Array.isArray(g.coordinates)) {
-              g.coordinates.forEach(arr => {
-                pushCoordLineSegments(arr, proj, allLineSegs);
-                if (isLotLayer) pushCoordLineSegments(arr, proj, lotLineSegs);
-              });
-            } else if (g.type === 'Polygon' || g.type === 'MultiPolygon') {
-              const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
-              polys.forEach(rings => {
-                if (!Array.isArray(rings) || !rings[0]) return;
-                const outerXY = rings[0].map(c => proj.toXY(Number(c[0]), Number(c[1])));
-                if (outerXY.length < 3) return;
-                if (Math.hypot(outerXY[0][0] - outerXY[outerXY.length - 1][0], outerXY[0][1] - outerXY[outerXY.length - 1][1]) < 0.05) {
-                  outerXY.pop();
-                }
-                if (outerXY.length < 3) return;
-                if (!pointInRingXY(0, 0, outerXY)) return;
-                let inHole = false;
-                for (let h = 1; h < rings.length; h++) {
-                  const holeXY = rings[h].map(c => proj.toXY(Number(c[0]), Number(c[1])));
-                  if (holeXY.length >= 3 && pointInRingXY(0, 0, holeXY)) { inHole = true; break; }
-                }
-                if (inHole) return;
-                const area = Math.abs(signedArea2XY(outerXY)) / 2;
-                if (area > 1.0) {
-                  polyCandidates.push({ area, poly: outerXY, props, source: 'polygon' });
-                }
-              });
-            } else if (g.type === 'Point' && Array.isArray(g.coordinates) && g.coordinates.length >= 2) {
-              const pXY = proj.toXY(Number(g.coordinates[0]), Number(g.coordinates[1]));
-              if (Math.abs(pXY[0]) <= 350 && Math.abs(pXY[1]) <= 350) {
-                pointPins.push({ xy: pXY, props });
-              }
-            }
-          });
+          if (!sub.visible || sub.type === 'image' || !sub.layer) return;
+          const isLotLayer = lotNameRegex.test(sub.name || '') || !ds.isBase;
+          visitLayerRecursive(sub.layer, isLotLayer);
         });
       });
 
       let bestFace = null;
       if (lotLineSegs.length >= 3) {
-        bestFace = tracePlanarFaceAtOrigin(lotLineSegs, 120, 0.22);
-        if (!bestFace) bestFace = tracePlanarFaceAtOrigin(lotLineSegs, 280, 0.50);
+        bestFace = tracePlanarFaceAtOrigin(lotLineSegs, 140, 0.25);
+        if (!bestFace) bestFace = tracePlanarFaceAtOrigin(lotLineSegs, 350, 0.55);
       }
 
       if (!bestFace && allLineSegs.length >= 3) {
-        bestFace = tracePlanarFaceAtOrigin(allLineSegs, 140, 0.25);
-        if (!bestFace) bestFace = tracePlanarFaceAtOrigin(allLineSegs, 320, 0.60);
+        bestFace = tracePlanarFaceAtOrigin(allLineSegs, 160, 0.30);
+        if (!bestFace) bestFace = tracePlanarFaceAtOrigin(allLineSegs, 550, 0.80);
       }
 
       polyCandidates.sort((a, b) => a.area - b.area);
@@ -2884,6 +3122,7 @@
     function toggleParcelOption(opt, checked) {
       if (opt === 'vertices') showParcelVertices = !!checked;
       else if (opt === 'edges') showParcelEdges = !!checked;
+      else if (opt === 'area') showParcelArea = !!checked;
       renderMeasure();
     }
 
@@ -3156,12 +3395,23 @@
       });
     }
 
+    function refreshParcelAreaLabel(metrics = null) {
+      if (!parcelAreaMarker || measurePoints.length < 3) return;
+      const shouldShow = isParcelMode() ? showParcelArea : (measureMode === 'area');
+      if (!shouldShow) return;
+      const m = metrics || computeParcelMetrics(measurePoints);
+      if (!m.centerLatLng) return;
+      parcelAreaMarker.setLatLng(m.centerLatLng);
+      parcelAreaMarker.setIcon(buildAreaLabelIcon(m.areaM2, measurePoints));
+    }
+
     function updateParcelGeometryWhileDragging() {
       const metrics = computeParcelMetrics(measurePoints);
       if (lastParcelShapeLayer) {
         lastParcelShapeLayer.setLatLngs(measurePoints);
       }
       refreshParcelEdgeLabels();
+      refreshParcelAreaLabel(metrics);
       updateParcelSummaryAndTable(metrics);
     }
 
@@ -3169,12 +3419,16 @@
       if (isParcelMode() && showParcelEdges && measurePoints.length >= 2) {
         refreshParcelEdgeLabels();
       }
+      if ((isParcelMode() && showParcelArea) || measureMode === 'area') {
+        refreshParcelAreaLabel();
+      }
     });
 
     function renderMeasure() {
       measureLayerGroup.clearLayers();
       lastParcelShapeLayer = null;
       parcelEdgeMarkers = [];
+      parcelAreaMarker = null;
       const resultEl = document.getElementById('measureResult');
       const parcelSec = document.getElementById('parcelSection');
       if (parcelSec) parcelSec.classList.toggle('show', isParcelMode());
@@ -3214,6 +3468,16 @@
             }).addTo(measureLayerGroup);
             parcelEdgeMarkers.push(mk);
           });
+        }
+
+        // Nhãn diện tích (m²) nằm chính giữa thửa đất (tự chọn trọng tâm hoặc điểm sâu nhất với thửa lõm)
+        if (showParcelArea && measurePoints.length >= 3 && metrics.centerLatLng) {
+          parcelAreaMarker = L.marker(metrics.centerLatLng, {
+            pane: 'parcelOverlayPane',
+            interactive: false,
+            zIndexOffset: 300,
+            icon: buildAreaLabelIcon(metrics.areaM2, measurePoints)
+          }).addTo(measureLayerGroup);
         }
 
         // Đánh số đỉnh thửa 1, 2, 3... (kéo thả để chỉnh tọa độ trực tiếp trên bản đồ)
@@ -3321,6 +3585,16 @@
             area += vnPts[i][0] * vnPts[j][1] - vnPts[j][0] * vnPts[i][1];
           }
           area = Math.abs(area) / 2;
+
+          const areaCenter = computeParcelLabelCenter(vnPts);
+          if (areaCenter) {
+            parcelAreaMarker = L.marker(areaCenter, {
+              pane: 'parcelOverlayPane',
+              interactive: false,
+              zIndexOffset: 300,
+              icon: buildAreaLabelIcon(area, measurePoints)
+            }).addTo(measureLayerGroup);
+          }
 
           resultEl.textContent = area >= 10000
             ? `${(area / 10000).toFixed(4)} ha (${formatAreaNumber(area)} m²)`
