@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Bản đồ Dự án Nafoods — VN-2000 Gia Lai</title>
+<title>Bản đồ Báo cáo — VN-2000 Gia Lai</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
 <style>
   * {
@@ -1751,11 +1751,11 @@
       }
     ];
 
-    const PANEL_SIZE_KEY      = "vn2000_layer_panel_size_nafoods";
-    const STORAGE_KEY_CONFIGS = "vn2000_file_configs_nafoods";
-    const STORAGE_KEY_PRESETS = "vn2000_active_presets_nafoods_v2";
-    const STORAGE_KEY_UI      = "vn2000_ui_state_nafoods_v1";
-    const IDB_NAME            = "VN2000_GIALAI_FILES_NAFOODS_DB";
+    const PANEL_SIZE_KEY      = "vn2000_layer_panel_size_mapbaocao";
+    const STORAGE_KEY_CONFIGS = "vn2000_file_configs_mapbaocao";
+    const STORAGE_KEY_PRESETS = "vn2000_active_presets_mapbaocao_v1";
+    const STORAGE_KEY_UI      = "vn2000_ui_state_mapbaocao_v1";
+    const IDB_NAME            = "VN2000_GIALAI_FILES_MAPBAOCAO_DB";
     const IDB_STORE           = "imported_files";
     const MAX_IDB_FILE_BYTES  = 45 * 1024 * 1024; // 45 MB / file để tránh đầy bộ nhớ điện thoại
     let isRestoringState      = false;
@@ -1768,11 +1768,21 @@
     // "./" trỏ cùng thư mục "Nafoods/", "../" trỏ lên thư mục gốc kho GitHub (tự dò dự phòng "./", "../", "../Data/").
     const PRESET_KMZ_MAPS = [
       {
+        id: "kmz_mapbaocao_main",
+        name: "Bản đồ Báo cáo (nền chính)",
+        format: "kmz",
+        url: "./BandoBaoCao.kmz",
+        defaultVisible: true,
+        loaded: false,
+        visible: false,
+        datasetId: null
+      },
+      {
         id: "kmz_duan_nafoods",
-        name: "Bản đồ Dự án Nafoods (nền chính)",
+        name: "Bản đồ Dự án Nafoods (tham chiếu)",
         format: "kmz",
         url: "./BandoDuan_Nafoods.kmz",
-        defaultVisible: true,
+        defaultVisible: false,
         loaded: false,
         visible: false,
         datasetId: null
@@ -5919,7 +5929,11 @@
         if (ui === null && rawPresets === null) {
           const defaults = PRESET_KMZ_MAPS.filter(p => p.defaultVisible);
           for (const preset of defaults) {
-            await togglePresetKmz(preset.id, true, false, false);
+            await togglePresetKmz(preset.id, true, true, false);
+          }
+          if (mapDatasets.length === 0) {
+            const fallback = PRESET_KMZ_MAPS.find(p => p.id === "kmz_duan_nafoods");
+            if (fallback) await togglePresetKmz(fallback.id, true, true, false);
           }
         } else if (rawPresets !== null) {
           const activeIds = JSON.parse(rawPresets || '[]');
