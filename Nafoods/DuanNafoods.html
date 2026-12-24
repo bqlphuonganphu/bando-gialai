@@ -221,16 +221,21 @@
 
   .map-footer-credit {
     position: absolute;
-    bottom: calc(3px + env(safe-area-inset-bottom));
-    right: calc(10px + env(safe-area-inset-right));
+    bottom: calc(6px + env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
     z-index: 999;
-    font-size: 9.5px;
-    line-height: 1.2;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.25;
     color: #ffffff;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85), 0 0 4px rgba(0, 0, 0, 0.65);
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92), 0 0 8px rgba(0, 0, 0, 0.75);
     pointer-events: none;
     user-select: none;
     white-space: nowrap;
+    max-width: calc(100vw - 24px);
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   /* Cụm điều khiển nổi dọc bên phải */
@@ -817,6 +822,56 @@
     display: flex;
   }
 
+  #measurePanel.open {
+    min-width: 176px;
+    min-height: 170px;
+  }
+
+  .measure-resize-right {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 10px;
+    width: 8px;
+    cursor: ew-resize;
+    touch-action: none;
+    z-index: 12;
+  }
+
+  .measure-resize-right:hover,
+  .measure-resize-right.resizing {
+    background: rgba(26, 115, 232, 0.22);
+  }
+
+  .measure-resize-bottom {
+    position: absolute;
+    left: 0;
+    right: 10px;
+    bottom: 0;
+    height: 8px;
+    cursor: ns-resize;
+    touch-action: none;
+    z-index: 12;
+  }
+
+  .measure-resize-bottom:hover,
+  .measure-resize-bottom.resizing {
+    background: rgba(26, 115, 232, 0.22);
+  }
+
+  .measure-resize-corner {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 13px;
+    height: 13px;
+    cursor: nwse-resize;
+    touch-action: none;
+    z-index: 13;
+    background: linear-gradient(135deg, transparent 50%, rgba(26, 115, 232, 0.55) 50%);
+    border-bottom-right-radius: 10px;
+  }
+
   .tool-body {
     padding: 8px;
     display: flex;
@@ -997,7 +1052,9 @@
   }
 
   .parcel-table-wrap {
-    max-height: 124px;
+    flex: 1 1 auto;
+    min-height: 76px;
+    max-height: none;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     border: 1px solid #dadce0;
@@ -1454,6 +1511,9 @@
           <button type="button" class="action-btn danger" onclick="clearMeasure()">✕ Xóa</button>
         </div>
       </div>
+      <div class="measure-resize-right" id="measureResizeRight" title="Kéo ngang để đổi độ rộng"></div>
+      <div class="measure-resize-bottom" id="measureResizeBottom" title="Kéo dọc để đổi chiều cao"></div>
+      <div class="measure-resize-corner" id="measureResizeCorner" title="Kéo góc để co giãn cả ngang & dọc"></div>
     </div>
 
     <!-- Bảng quản lý tắt/mở các loại bản đồ nền & từng lớp con -->
@@ -3232,6 +3292,168 @@
       renderMeasure();
     }
 
+    let measurePanelPos = null;
+    let measurePanelSize = null;
+
+    function getMeasurePanelPos() {
+      return measurePanelPos ? { left: measurePanelPos.left, top: measurePanelPos.top } : null;
+    }
+
+    function getMeasurePanelSize() {
+      return measurePanelSize ? { width: measurePanelSize.width, height: measurePanelSize.height } : null;
+    }
+
+    function applyMeasurePanelSize(sz) {
+      const panel = document.getElementById('measurePanel');
+      if (!panel || !sz) return;
+      const rect = panel.getBoundingClientRect();
+      const left = rect.left || 52;
+      const top = rect.top || 10;
+      const maxW = Math.max(176, window.innerWidth - left - 6);
+      const maxH = Math.max(170, window.innerHeight - top - 6);
+      let width = null, height = null;
+      if (typeof sz.width === 'number' && !isNaN(sz.width)) {
+        width = Math.round(Math.max(176, Math.min(maxW, sz.width)));
+        panel.style.width = width + 'px';
+        panel.style.maxWidth = 'none';
+      }
+      if (typeof sz.height === 'number' && !isNaN(sz.height)) {
+        height = Math.round(Math.max(170, Math.min(maxH, sz.height)));
+        panel.style.height = height + 'px';
+        panel.style.maxHeight = 'none';
+      }
+      if (width !== null || height !== null) {
+        measurePanelSize = {
+          width: width !== null ? width : (measurePanelSize ? measurePanelSize.width : Math.round(rect.width)),
+          height: height !== null ? height : (measurePanelSize ? measurePanelSize.height : Math.round(rect.height))
+        };
+      }
+    }
+
+    (function initMeasurePanelResize() {
+      const panel = document.getElementById('measurePanel');
+      if (!panel) return;
+      const rRight = document.getElementById('measureResizeRight');
+      const rBottom = document.getElementById('measureResizeBottom');
+      const rCorner = document.getElementById('measureResizeCorner');
+
+      let mode = null; // 'x' | 'y' | 'xy'
+      let startX = 0, startY = 0, startW = 0, startH = 0, activeEl = null;
+
+      function attachHandle(el, m) {
+        if (!el) return;
+        el.addEventListener('pointerdown', (e) => {
+          const rect = panel.getBoundingClientRect();
+          mode = m;
+          activeEl = el;
+          startX = e.clientX;
+          startY = e.clientY;
+          startW = rect.width;
+          startH = rect.height;
+          el.classList.add('resizing');
+          el.setPointerCapture(e.pointerId);
+          document.body.style.userSelect = 'none';
+          e.preventDefault();
+          e.stopPropagation();
+        });
+
+        el.addEventListener('pointermove', (e) => {
+          if (!mode || activeEl !== el) return;
+          const next = {};
+          if (mode === 'x' || mode === 'xy') next.width = startW + (e.clientX - startX);
+          if (mode === 'y' || mode === 'xy') next.height = startH + (e.clientY - startY);
+          applyMeasurePanelSize(next);
+          e.preventDefault();
+        });
+
+        function finish(e) {
+          if (!mode || activeEl !== el) return;
+          mode = null;
+          activeEl = null;
+          el.classList.remove('resizing');
+          document.body.style.userSelect = '';
+          if (e && el.hasPointerCapture(e.pointerId)) {
+            el.releasePointerCapture(e.pointerId);
+          }
+          if (typeof saveAppStateDebounced === 'function') saveAppStateDebounced(120);
+        }
+
+        el.addEventListener('pointerup', finish);
+        el.addEventListener('pointercancel', finish);
+      }
+
+      attachHandle(rRight, 'x');
+      attachHandle(rBottom, 'y');
+      attachHandle(rCorner, 'xy');
+    })();
+
+    function applyMeasurePanelPos(pos) {
+      const panel = document.getElementById('measurePanel');
+      if (!panel || !pos || typeof pos.left !== 'number' || typeof pos.top !== 'number') return;
+      const rect = panel.getBoundingClientRect();
+      const w = rect.width || panel.offsetWidth || 210;
+      const h = rect.height || panel.offsetHeight || 220;
+      const maxLeft = Math.max(6, window.innerWidth - w - 6);
+      const maxTop = Math.max(6, window.innerHeight - h - 6);
+      const left = Math.round(Math.max(6, Math.min(maxLeft, pos.left)));
+      const top = Math.round(Math.max(6, Math.min(maxTop, pos.top)));
+      panel.style.left = left + 'px';
+      panel.style.top = top + 'px';
+      panel.style.right = 'auto';
+      panel.style.bottom = 'auto';
+      measurePanelPos = { left, top };
+    }
+
+    (function initMeasurePanelDrag() {
+      const panel = document.getElementById('measurePanel');
+      if (!panel) return;
+      const header = panel.querySelector('.panel-header');
+      if (!header) return;
+      header.style.cursor = 'grab';
+      header.style.touchAction = 'none';
+      header.title = 'Kéo để di chuyển bảng đo đạc';
+
+      let dragging = false;
+      let offsetX = 0;
+      let offsetY = 0;
+
+      header.addEventListener('pointerdown', (e) => {
+        if (e.target && e.target.closest('.panel-close')) return;
+        const rect = panel.getBoundingClientRect();
+        dragging = true;
+        offsetX = e.clientX - rect.left;
+        offsetY = e.clientY - rect.top;
+        header.style.cursor = 'grabbing';
+        header.setPointerCapture(e.pointerId);
+        document.body.style.userSelect = 'none';
+        e.preventDefault();
+        e.stopPropagation();
+      });
+
+      header.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        applyMeasurePanelPos({
+          left: e.clientX - offsetX,
+          top: e.clientY - offsetY
+        });
+        e.preventDefault();
+      });
+
+      function stopDrag(e) {
+        if (!dragging) return;
+        dragging = false;
+        header.style.cursor = 'grab';
+        document.body.style.userSelect = '';
+        if (e && header.hasPointerCapture(e.pointerId)) {
+          header.releasePointerCapture(e.pointerId);
+        }
+        if (typeof saveAppStateDebounced === 'function') saveAppStateDebounced(120);
+      }
+
+      header.addEventListener('pointerup', stopDrag);
+      header.addEventListener('pointercancel', stopDrag);
+    })();
+
     function toggleMeasurePanel(forceState) {
       const panel = document.getElementById('measurePanel');
       const btn = document.getElementById('measureBtn');
@@ -4092,6 +4314,8 @@
           isSatellite: !!isSatellite,
           currentOpacity: Math.round(currentOpacity * 100),
           parcelFillColor: parcelFillColor,
+          measurePanelPos: (typeof getMeasurePanelPos === 'function') ? getMeasurePanelPos() : null,
+          measurePanelSize: (typeof getMeasurePanelSize === 'function') ? getMeasurePanelSize() : null,
           embedMaps,
           savedAt: Date.now()
         };
@@ -5463,6 +5687,14 @@
           // 1b. Màu tô thửa đất đã chọn
           if (typeof ui.parcelFillColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(ui.parcelFillColor)) {
             setParcelFillColor(ui.parcelFillColor, false);
+          }
+
+          // 1c. Kích thước & vị trí bảng Đo đạc & Tính thửa đất
+          if (ui.measurePanelSize && typeof applyMeasurePanelSize === 'function') {
+            applyMeasurePanelSize(ui.measurePanelSize);
+          }
+          if (ui.measurePanelPos && typeof applyMeasurePanelPos === 'function') {
+            applyMeasurePanelPos(ui.measurePanelPos);
           }
 
           // 2. Thanh đậm/nhạt tổng
