@@ -822,11 +822,6 @@
     display: flex;
   }
 
-  #measurePanel.open {
-    min-width: 176px;
-    min-height: 170px;
-  }
-
   .measure-resize-left {
     position: absolute;
     top: 8px;
@@ -988,6 +983,27 @@
   }
 
   /* Chế độ đo & tính diện tích thửa đất (cạnh m song song, diện tích m², đỉnh, tô màu) */
+  #measurePanel.open {
+    display: flex;
+    flex-direction: column;
+    min-width: 176px;
+    min-height: 168px;
+    overflow: hidden;
+  }
+
+  #measurePanel .tool-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  #measurePanel .tool-body > .btn-row:last-of-type {
+    flex-shrink: 0;
+    margin-top: auto;
+  }
+
   .tool-panel.parcel-wide {
     width: 188px;
     height: auto;
@@ -998,8 +1014,13 @@
   .tool-panel.parcel-wide .tool-body {
     padding: 6px;
     gap: 5px;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
+    overflow: hidden;
+  }
+
+  .tool-panel.parcel-wide .parcel-section.show {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
   }
 
   .tool-panel.parcel-wide .measure-mode-grid {
@@ -1085,10 +1106,11 @@
   }
 
   .parcel-table-wrap {
-    flex: 0 1 auto;
-    min-height: 54px;
-    max-height: calc(100dvh - 340px);
+    flex: 1 1 auto;
+    min-height: 44px;
+    max-height: 260px;
     overflow-y: auto;
+    overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     border: 1px solid #dadce0;
     border-radius: 6px;
@@ -3840,19 +3862,32 @@
       const panel = document.getElementById('measurePanel');
       const tableWrap = document.getElementById('parcelTableWrap');
       if (!panel || !panel.classList.contains('open')) return;
-      if (measureManualHeight) return;
 
-      panel.style.height = 'auto';
-      panel.style.maxHeight = `calc(100dvh - 56px - env(safe-area-inset-top) - env(safe-area-inset-bottom))`;
+      const rect = panel.getBoundingClientRect();
+      const topOffset = Math.max(6, rect.top || 10);
+      const maxPanelH = Math.max(170, window.innerHeight - topOffset - 16);
+
+      if (!measureManualHeight) {
+        panel.style.height = 'auto';
+        panel.style.maxHeight = maxPanelH + 'px';
+      } else {
+        panel.style.maxHeight = maxPanelH + 'px';
+      }
 
       if (tableWrap && tableWrap.style.display !== 'none' && isParcelMode()) {
         const rows = Math.max(1, rowCount);
-        const desiredTableH = Math.min(340, Math.max(66, 26 + rows * 23));
-        const rect = panel.getBoundingClientRect();
-        const availH = Math.max(160, window.innerHeight - (rect.top || 10) - 14);
-        const otherH = Math.max(130, panel.scrollHeight - tableWrap.clientHeight);
-        const cappedTableH = Math.max(54, Math.min(desiredTableH, availH - otherH));
-        tableWrap.style.maxHeight = cappedTableH + 'px';
+        const desiredTableH = Math.min(320, Math.max(48, 26 + rows * 22));
+        const header = panel.querySelector('.panel-header');
+        const body = panel.querySelector('.tool-body');
+        const footerBtns = body ? body.querySelector('.btn-row:last-of-type') : null;
+        const headerH = header ? header.getBoundingClientRect().height : 32;
+        const footerH = footerBtns ? footerBtns.getBoundingClientRect().height : 30;
+        const chromeH = headerH + footerH + 135;
+        const budgetH = Math.max(44, (measureManualHeight ? rect.height : maxPanelH) - chromeH);
+        const targetTableH = measureManualHeight
+          ? Math.max(44, Math.min(maxPanelH - chromeH, rect.height - chromeH))
+          : Math.max(44, Math.min(desiredTableH, budgetH));
+        tableWrap.style.maxHeight = Math.round(targetTableH) + 'px';
       }
     }
 
