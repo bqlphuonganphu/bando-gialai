@@ -4120,7 +4120,8 @@
       const totalBounds = L.latLngBounds([]);
       let colorIdx = 0;
 
-      for (const [layerName, features] of grouped.entries()) {
+      const sortedCadEntries = Array.from(grouped.entries()).sort((a, b) => compareLayerNamesNatural(a[0], b[0]));
+      for (const [layerName, features] of sortedCadEntries) {
         const color = LAYER_PALETTE[colorIdx++ % LAYER_PALETTE.length];
         const layer = createGeoJsonLayer({ type: 'FeatureCollection', features }, color).addTo(map);
         const b = layer.getBounds();
@@ -4384,7 +4385,8 @@
         const totalBounds = L.latLngBounds([]);
         let colorIdx = 0;
 
-        for (const [layerName, features] of layerFeatures.entries()) {
+        const sortedDxfEntries = Array.from(layerFeatures.entries()).sort((a, b) => compareLayerNamesNatural(a[0], b[0]));
+        for (const [layerName, features] of sortedDxfEntries) {
           const color = LAYER_PALETTE[colorIdx++ % LAYER_PALETTE.length];
           const geojson = { type: 'FeatureCollection', features };
           const layer = createGeoJsonLayer(geojson, color).addTo(map);
@@ -4902,7 +4904,8 @@
           });
         }
 
-        resultBag.vectorSubLayers.forEach(sub => {
+        const sortedVectors = [...resultBag.vectorSubLayers].sort((a, b) => compareLayerNamesNatural(a.name, b.name));
+        sortedVectors.forEach(sub => {
           sub.layer.addTo(map);
           subLayers.push(sub);
         });
@@ -5165,6 +5168,36 @@
       }
     }
 
+    const layerNameCollator = new Intl.Collator(['vi', 'en'], { numeric: true, sensitivity: 'base' });
+
+    function compareLayerNamesNatural(a, b) {
+      const sa = String(a || '').trim();
+      const sb = String(b || '').trim();
+      const cmp = layerNameCollator.compare(sa, sb);
+      return cmp !== 0 ? cmp : sa.localeCompare(sb);
+    }
+
+    function sortSubLayersNatural(subLayers) {
+      if (!Array.isArray(subLayers) || subLayers.length <= 1) return subLayers;
+      subLayers.sort((a, b) => {
+        // Giữ lớp ảnh nền (nếu có) ở cuối cùng để không che lớp vector/địa chính
+        if (a.type === 'image' && b.type !== 'image') return 1;
+        if (a.type !== 'image' && b.type === 'image') return -1;
+        return compareLayerNamesNatural(a.name, b.name);
+      });
+      return subLayers;
+    }
+
+    function sortDatasetSubLayersByName(dsId) {
+      const ds = mapDatasets.find(d => d.id === dsId);
+      if (!ds || !Array.isArray(ds.subLayers) || ds.subLayers.length <= 1) return;
+      sortSubLayersNatural(ds.subLayers);
+      syncDatasetZOrder(ds);
+      saveDatasetConfig(ds);
+      renderLayerPanel();
+      saveAppStateDebounced(150);
+    }
+
     function applySubLayerOrderToDataset(ds, orderNames) {
       if (!ds || !Array.isArray(ds.subLayers) || !Array.isArray(orderNames)) return;
       const rank = new Map();
@@ -5216,6 +5249,7 @@
                   </button>
                   <input type="checkbox" ${ds.visible ? 'checked' : ''} onchange="toggleDataset('${ds.id}', this.checked)">
                   <span class="map-group-name" onclick="toggleCollapse('${ds.id}')" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</span>
+                  <button type="button" class="mini-btn" onclick="sortDatasetSubLayersByName('${ds.id}')" title="Xếp lớp con theo tên & số (Level 1, 2... 63)">🔢</button>
                   <button type="button" class="mini-btn" onclick="zoomToDataset('${ds.id}')" title="Phóng tới">🎯</button>
                 </div>
                 <div class="dataset-opacity-row" title="Chỉnh độ đậm/nhạt riêng cho lớp nền này">
@@ -5270,6 +5304,7 @@
               </button>
               <input type="checkbox" ${ds.visible ? 'checked' : ''} onchange="toggleDataset('${ds.id}', this.checked)">
               <span class="map-group-name" onclick="toggleCollapse('${ds.id}')" title="${escapeHtml(ds.name)}">${escapeHtml(ds.name)}</span>
+              <button type="button" class="mini-btn" onclick="sortDatasetSubLayersByName('${ds.id}')" title="Xếp lớp con theo tên & số (Level 1, 2... 63)">🔢</button>
               <button type="button" class="mini-btn" onclick="zoomToDataset('${ds.id}')" title="Phóng tới">🎯</button>
               <button type="button" class="mini-btn" onclick="removeDataset('${ds.id}')" title="Xóa">✕</button>
             </div>
