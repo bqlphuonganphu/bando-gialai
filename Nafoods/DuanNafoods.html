@@ -1477,15 +1477,15 @@
       </div>
       <div class="tool-body">
         <div class="measure-mode-grid">
-          <button type="button" class="action-btn active-mode" id="modeDistBtn" onclick="setMeasureMode('distance')">Khoảng cách</button>
+          <button type="button" class="action-btn" id="modeDistBtn" onclick="setMeasureMode('distance')">Khoảng cách</button>
           <button type="button" class="action-btn" id="modeAreaBtn" onclick="setMeasureMode('area')">Diện tích</button>
           <button type="button" class="action-btn" id="modeParcelBtn" onclick="setMeasureMode('parcel')">Vẽ thửa</button>
-          <button type="button" class="action-btn" id="modeAutoParcelBtn" onclick="setMeasureMode('auto_parcel')">🎯 Chọn thửa</button>
+          <button type="button" class="action-btn active-mode" id="modeAutoParcelBtn" onclick="setMeasureMode('auto_parcel')">🎯 Chọn thửa</button>
         </div>
-        <div class="measure-result" id="measureResult">0.00 m</div>
-        <div class="measure-hint" id="measureHint">Chạm/nhấp lên bản đồ để thêm điểm đo</div>
+        <div class="measure-result" id="measureResult">0,00 m²</div>
+        <div class="measure-hint" id="measureHint">Kích vào giữa thửa đất hoặc vùng khép kín để tự tô màu, tính diện tích (m²), hiện cạnh (m) &amp; đỉnh</div>
 
-        <div class="parcel-section" id="parcelSection">
+        <div class="parcel-section show" id="parcelSection">
           <div class="parcel-pin-info" id="parcelPinInfo"></div>
 
           <div class="parcel-toggles">
@@ -2467,7 +2467,7 @@
     //    - Tab "Chọn thửa": bấm vào giữa thửa đất hoặc vùng là tự dò ranh, tô màu, hiện cạnh & đỉnh
     // =========================================================
     let isMeasuring = false;
-    let measureMode = 'distance';
+    let measureMode = 'auto_parcel';
     let measurePoints = [];
     let measureLayerGroup = L.layerGroup().addTo(map);
     let showParcelVertices = true;
@@ -3543,8 +3543,11 @@
       panel.classList.toggle('parcel-wide', isOpen && isParcelMode());
       btn.classList.toggle('active', isOpen);
       isMeasuring = isOpen;
-      map.getContainer().style.cursor = isMeasuring ? (measureMode === 'auto_parcel' ? 'pointer' : 'crosshair') : '';
-      if (isOpen) renderMeasure();
+      if (isOpen) {
+        setMeasureMode(measureMode || 'auto_parcel');
+      } else {
+        map.getContainer().style.cursor = '';
+      }
     }
 
     function setMeasureMode(mode) {
