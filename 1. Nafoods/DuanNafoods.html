@@ -999,17 +999,17 @@
     // =========================================================
     const EMBED_MAPS = [
       {
+        id: "embed_2",
+        name: "Bản đồ Viện nghiên cứu NN CNC, ĐMST và Khu sản xuất (Nafoods)",
+        url: "https://www.google.com/maps/d/u/0/embed?mid=185-d1rhuYjqmjuA9bwYY21ifMf3kaJI&hl=vi&ehbc=2E312F&ll=13.999003192862077,108.0803025034342&z=17",
+        active: true
+      },
+      {
         id: "embed_1",
         name: "Bản đồ Dự án Kêu gọi đầu tư",
         url: "https://www.google.com/maps/d/u/0/embed?mid=1YzdNDS6rkjmgCUV9XF9xptKH7LrvDsQ&hl=vi&ehbc=2E312F&ll=13.974094910614816,108.06219761522988&z=13",
-        active: false // Đổi thành true nếu muốn tự động bật sẵn khi mở trang
+        active: false
       }
-      // ,{
-      //   id: "embed_2",
-      //   name: "Bản đồ Viện nghiên cứu nông nghiệp công nghệ cao, đổi mới sáng tạo và khu sản xuất (My Maps)",
-      //   url: "https://www.google.com/maps/d/u/0/embed?mid=185-d1rhuYjqmjuA9bwYY21ifMf3kaJI&hl=vi&ehbc=2E312F%22%20width%3D%22640%22%20height%3D%22480%22&ll=13.999003192862077%2C108.0803025034342&z=17",
-      //   active: true
-      // }
     ];
 
     // Dán link Render.com vào đây nếu muốn mở .DWG/.DGN (hoặc proxy tải KMZ từ Google Drive)
@@ -1769,8 +1769,8 @@
     // =========================================================
     // LƯU & KHÔI PHỤC TỰ ĐỘNG CẤU HÌNH LỚP CỦA TỪNG FILE (localStorage)
     // =========================================================
-    const STORAGE_KEY_CONFIGS = "vn2000_file_configs_v1";
-    const STORAGE_KEY_PRESETS = "vn2000_active_presets_v1";
+    const STORAGE_KEY_CONFIGS = "vn2000_file_configs_nafoods";
+    const STORAGE_KEY_PRESETS = "vn2000_active_presets_nafoods";
 
     function getDatasetConfigKey(ds) {
       if (ds.presetId) return "preset:" + ds.presetId;
