@@ -888,20 +888,41 @@
 
   /* Chế độ đo & tính diện tích thửa đất (cạnh m song song, diện tích m², đỉnh, tô màu) */
   .tool-panel.parcel-wide {
-    width: 285px;
-    max-width: calc(100vw - 72px);
-    max-height: calc(100dvh - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    width: 232px;
+    max-width: calc(100vw - 78px);
+    max-height: calc(100dvh - 128px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   }
 
   .tool-panel.parcel-wide .tool-body {
+    padding: 6px;
+    gap: 5px;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
+  }
+
+  .tool-panel.parcel-wide .measure-mode-grid {
+    gap: 4px;
+  }
+
+  .tool-panel.parcel-wide .measure-mode-grid .action-btn {
+    padding: 4px 3px;
+    font-size: 10px;
+  }
+
+  .tool-panel.parcel-wide .measure-result {
+    padding: 4px 6px;
+    font-size: 11px;
+  }
+
+  .tool-panel.parcel-wide .action-btn {
+    padding: 4px 5px;
+    font-size: 10px;
   }
 
   .parcel-section {
     display: none;
     flex-direction: column;
-    gap: 6px;
+    gap: 4px;
   }
 
   .parcel-section.show {
@@ -933,19 +954,26 @@
 
   .parcel-subtabs {
     display: flex;
-    gap: 4px;
+    justify-content: center;
+    align-items: center;
+    gap: 5px;
+    width: 92%;
+    margin: 0 auto;
   }
 
   .parcel-subtab {
-    flex: 1;
+    flex: 1 1 0;
+    min-width: 0;
     border: 1px solid #dadce0;
     background: #ffffff;
     color: #3c4043;
     border-radius: 5px;
-    padding: 3px 6px;
+    padding: 3px 5px;
     font-size: 10px;
     font-weight: bold;
     cursor: pointer;
+    text-align: center;
+    white-space: nowrap;
   }
 
   .parcel-subtab.active {
@@ -955,7 +983,7 @@
   }
 
   .parcel-table-wrap {
-    max-height: 165px;
+    max-height: 124px;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     border: 1px solid #dadce0;
@@ -1276,8 +1304,8 @@
       width: 225px;
     }
     .tool-panel.parcel-wide {
-      width: min(290px, calc(100vw - 62px));
-      max-height: calc(100dvh - 140px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+      width: min(226px, calc(100vw - 64px));
+      max-height: calc(100dvh - 165px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     }
     .coord-box {
       padding: 4px 7px;
@@ -3297,7 +3325,7 @@
           gpsFollow = false;
           updateGpsBtnUI();
         }
-        map.fitBounds(b, { padding: [60, 60] });
+        map.fitBounds(b, { padding: [45, 45] });
       }
     }
 
