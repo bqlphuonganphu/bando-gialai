@@ -5429,7 +5429,7 @@
       return [...new Set(list.map(buildKmzFetchUrl))];
     }
 
-    // Tải & bật/tắt bản đồ KMZ có sẵn trong bảng lớp
+    // Tải & bật/tắt bản đồ KMZ có sẵn trong bảng lớp (đọc 1 lần, khóa trùng lặp khi đang tải)
     async function togglePresetKmz(presetId, checked, silentRestore = false, autoOpenPanel = !silentRestore) {
       const preset = PRESET_KMZ_MAPS.find(p => p.id === presetId);
       if (!preset) return;
@@ -5437,115 +5437,146 @@
       if (checked && !silentRestore) toggleEmbedMap('', false);
 
       // Nếu đã tải vào bộ nhớ trước đó -> chỉ cần bật/tắt lớp (tức thì)
-      if (preset.loaded && preset.datasetId) {
+      if (preset.loaded && preset.datasetId && mapDatasets.some(d => d.id === preset.datasetId)) {
         preset.visible = checked;
         toggleDataset(preset.datasetId, checked);
-        if (checked) zoomToDataset(preset.datasetId);
+        if (checked && !silentRestore) zoomToDataset(preset.datasetId);
         return;
       }
 
       if (!checked) {
         preset.visible = false;
+        preset._loading = false;
         saveActivePresets();
         renderLayerPanel();
         return;
       }
 
+      // Nếu đang tải cùng lớp này thì chờ đúng 1 lần đọc đó thay vì đọc lại lần 2
+      if (preset._loadingPromise) {
+        preset.visible = true;
+        return await preset._loadingPromise;
+      }
+
       const isDriveLink = /drive\.google\.com|drive\.usercontent\.google\.com/i.test(preset.url);
       const candidates = getKmzCandidateUrls(preset.url);
+      preset._loading = true;
+      preset.visible = true;
+      renderLayerPanel();
       setLoading(true, `⏳ Đang tải "${preset.name}"...`, "Đang kết nối máy chủ tải dữ liệu KMZ...");
       await yieldUI();
 
-      try {
-        let res = null;
-        let lastStatus = 0;
-        for (const candidateUrl of candidates) {
-          const attempt = await fetch(candidateUrl);
-          if (attempt.ok) {
-            res = attempt;
-            break;
-          }
-          lastStatus = attempt.status;
-          if (attempt.status !== 404) break;
-        }
-        if (!res) {
-          throw new Error(
-            lastStatus === 404
-              ? `Không tìm thấy file (HTTP 404) trong "Nafoods/", thư mục gốc hoặc "Data/". Kiểm tra lại đúng tên file trên GitHub.`
-              : `Máy chủ từ chối tải (HTTP ${lastStatus}).`
-          );
-        }
+      preset._loadingPromise = (async () => {
+        try {
+          let buffer = preset._rawCache || null;
+          if (!buffer) {
+            let res = null;
+            let lastStatus = 0;
+            for (const candidateUrl of candidates) {
+              const attempt = await fetch(candidateUrl, { cache: 'force-cache' }).catch(() => fetch(candidateUrl));
+              if (attempt && attempt.ok) {
+                res = attempt;
+                break;
+              }
+              lastStatus = attempt ? attempt.status : 0;
+              if (lastStatus !== 404) break;
+            }
+            if (!res) {
+              throw new Error(
+                lastStatus === 404
+                  ? `Không tìm thấy file (HTTP 404) trong "Nafoods/", thư mục gốc hoặc "Data/". Kiểm tra lại đúng tên file trên GitHub.`
+                  : `Máy chủ từ chối tải (HTTP ${lastStatus}).`
+              );
+            }
 
-        // Đọc luồng dữ liệu để hiển thị tiến độ MB cho file nặng
-        const totalBytes = parseInt(res.headers.get('content-length') || '0', 10);
-        let buffer;
-
-        if (res.body && res.body.getReader) {
-          const reader = res.body.getReader();
-          const chunks = [];
-          let received = 0;
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            chunks.push(value);
-            received += value.length;
-            const mb = (received / 1048576).toFixed(1);
-            if (totalBytes > 0) {
-              const totalMb = (totalBytes / 1048576).toFixed(1);
-              const pct = Math.min(100, Math.round((received / totalBytes) * 100));
-              setLoading(true, `⏳ Đang tải "${preset.name}" (${pct}%)`, `Đã tải ${mb} MB / ${totalMb} MB`);
+            // Đọc luồng dữ liệu để hiển thị tiến độ MB cho file nặng
+            const totalBytes = parseInt(res.headers.get('content-length') || '0', 10);
+            if (res.body && res.body.getReader) {
+              const reader = res.body.getReader();
+              const chunks = [];
+              let received = 0;
+              while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                chunks.push(value);
+                received += value.length;
+                const mb = (received / 1048576).toFixed(1);
+                if (totalBytes > 0) {
+                  const totalMb = (totalBytes / 1048576).toFixed(1);
+                  const pct = Math.min(100, Math.round((received / totalBytes) * 100));
+                  setLoading(true, `⏳ Đang tải "${preset.name}" (${pct}%)`, `Đã tải ${mb} MB / ${totalMb} MB`);
+                } else {
+                  setLoading(true, `⏳ Đang tải "${preset.name}"...`, `Đã tải ${mb} MB...`);
+                }
+              }
+              const combined = new Uint8Array(received);
+              let offset = 0;
+              for (const chunk of chunks) {
+                combined.set(chunk, offset);
+                offset += chunk.length;
+              }
+              buffer = combined.buffer;
             } else {
-              setLoading(true, `⏳ Đang tải "${preset.name}"...`, `Đã tải ${mb} MB...`);
+              buffer = await res.arrayBuffer();
+            }
+            preset._rawCache = buffer;
+          }
+
+          // Tự động nhận diện định dạng thực tế (KMZ = ZIP 'PK', RAR = 'Rar!', KML = '<kml')
+          const sig = new Uint8Array(buffer.slice(0, 4));
+          const isZipSig = (sig[0] === 0x50 && sig[1] === 0x4B);
+          const isRarSig = (sig[0] === 0x52 && sig[1] === 0x61 && sig[2] === 0x72 && sig[3] === 0x21);
+
+          if (isRarSig) {
+            throw new Error(
+              "File này đang bị nén ở định dạng RAR (đổi đuôi .KMZ). Trình duyệt chỉ đọc được chuẩn ZIP (.kmz). " +
+              "Hãy nén lại file .KML bằng chuẩn ZIP rồi đổi đuôi thành .kmz."
+            );
+          } else if (isZipSig) {
+            await processMapFile(preset.name + '.kmz', buffer, true, preset.id, true, silentRestore, autoOpenPanel);
+          } else {
+            const text = new TextDecoder('utf-8').decode(buffer);
+            const head = text.slice(0, 1000).toLowerCase();
+            if (head.includes('<kml') || (head.includes('<?xml') && !head.includes('<html'))) {
+              await processMapFile(preset.name + '.kml', text, false, preset.id, true, silentRestore, autoOpenPanel);
+            } else {
+              throw new Error(
+                "Google Drive trả về trang cảnh báo hoặc hạn chế tải xuống thay vì file bản đồ. " +
+                "Hãy tải file lên cùng kho GitHub Pages rồi đổi url thành './ten-file.kmz' (hoặc '.kml')."
+              );
             }
           }
-          const combined = new Uint8Array(received);
-          let offset = 0;
-          for (const chunk of chunks) {
-            combined.set(chunk, offset);
-            offset += chunk.length;
-          }
-          buffer = combined.buffer;
-        } else {
-          buffer = await res.arrayBuffer();
-        }
 
-        // Tự động nhận diện định dạng thực tế (KMZ = ZIP 'PK', RAR = 'Rar!', KML = '<kml')
-        const sig = new Uint8Array(buffer.slice(0, 4));
-        const isZipSig = (sig[0] === 0x50 && sig[1] === 0x4B);
-        const isRarSig = (sig[0] === 0x52 && sig[1] === 0x61 && sig[2] === 0x72 && sig[3] === 0x21);
-
-        if (isRarSig) {
-          throw new Error(
-            "File này đang bị nén ở định dạng RAR (đổi đuôi .KMZ). Trình duyệt chỉ đọc được chuẩn ZIP (.kmz). " +
-            "Hãy nén lại file .KML bằng chuẩn ZIP rồi đổi đuôi thành .kmz."
-          );
-        } else if (isZipSig) {
-          await processMapFile(preset.name + '.kmz', buffer, true, preset.id, true, silentRestore, autoOpenPanel);
-        } else {
-          const text = new TextDecoder('utf-8').decode(buffer);
-          const head = text.slice(0, 1000).toLowerCase();
-          if (head.includes('<kml') || (head.includes('<?xml') && !head.includes('<html'))) {
-            await processMapFile(preset.name + '.kml', text, false, preset.id, true, silentRestore, autoOpenPanel);
-          } else {
-            throw new Error(
-              "Google Drive trả về trang cảnh báo hoặc hạn chế tải xuống thay vì file bản đồ. " +
-              "Hãy tải file lên cùng kho GitHub Pages rồi đổi url thành './ten-file.kmz' (hoặc '.kml')."
-            );
+          // Hiển thị ngay sau khi đọc xong mà không cần kích lần 2
+          if (preset.datasetId) {
+            preset.loaded = true;
+            preset.visible = true;
+            toggleDataset(preset.datasetId, true);
+            if (!silentRestore) zoomToDataset(preset.datasetId);
           }
+        } catch (err) {
+          console.error('Lỗi tải KMZ có sẵn:', err);
+          preset.visible = false;
+          preset.loaded = false;
+          renderLayerPanel();
+          setLoading(false);
+          const hint = isDriveLink
+            ? "\n\n👉 Nguyên nhân: Google Drive chặn trình duyệt tải trực tiếp (CORS), file quá nặng (>100MB) hoặc đang khóa quyền tải xuống.\n" +
+              "👉 Cách khắc phục: Nén file KMZ nhỏ lại (<50MB) rồi tải thẳng lên kho GitHub Pages (đổi url thành './ten-file.kmz'), hoặc lưu file trên Cloudflare R2 (có bật CORS)."
+            : (window.location.protocol === 'file:'
+                ? "\n\n👉 Bạn đang mở file HTML trực tiếp trên máy (file://) nên trình duyệt chặn tự tải file KMZ cùng thư mục. Hãy mở qua GitHub Pages / Google Sites, hoặc bấm nút 📂 File để nạp trực tiếp."
+                : "");
+          if (!silentRestore) {
+            alert(`Không thể tải bản đồ "${preset.name}":\n${err.message}${hint}`);
+          }
+        } finally {
+          preset._loading = false;
+          preset._loadingPromise = null;
+          renderLayerPanel();
         }
-      } catch (err) {
-        console.error('Lỗi tải KMZ có sẵn:', err);
-        preset.visible = false;
-        renderLayerPanel();
-        setLoading(false);
-        const hint = isDriveLink
-          ? "\n\n👉 Nguyên nhân: Google Drive chặn trình duyệt tải trực tiếp (CORS), file quá nặng (>100MB) hoặc đang khóa quyền tải xuống.\n" +
-            "👉 Cách khắc phục: Nén file KMZ nhỏ lại (<50MB) rồi tải thẳng lên kho GitHub Pages (đổi url thành './ten-file.kmz'), hoặc lưu file trên Cloudflare R2 (có bật CORS)."
-          : (window.location.protocol === 'file:'
-              ? "\n\n👉 Bạn đang mở file HTML trực tiếp trên máy (file://) nên trình duyệt chặn tự tải file KMZ cùng thư mục. Hãy mở qua GitHub Pages / Google Sites, hoặc bấm nút 📂 File để nạp trực tiếp."
-              : "");
-        alert(`Không thể tải bản đồ "${preset.name}":\n${err.message}${hint}`);
-      }
+      })();
+
+      return await preset._loadingPromise;
     }
 
     async function handleFileUpload(event) {
@@ -5720,7 +5751,7 @@
           return `
             <div class="map-group">
               <label class="embed-item ${item.visible ? 'active-embed' : ''}" title="${escapeHtml(item.name)}">
-                <input type="checkbox" ${item.visible ? 'checked' : ''} onchange="togglePresetKmz('${item.id}', this.checked)">
+                <input type="checkbox" ${(item.visible || item._loading) ? 'checked' : ''} ${item._loading ? 'disabled' : ''} onchange="togglePresetKmz('${item.id}', this.checked)">
                 <span>${escapeHtml(item.name)}</span>
               </label>
             </div>
