@@ -853,7 +853,7 @@
     line-height: 1.3;
   }
 
-  /* Chế độ đo & tính diện tích thửa đất (cạnh cm, diện tích m², đỉnh) */
+  /* Chế độ đo & tính diện tích thửa đất (cạnh m song song, diện tích m², đỉnh, tô màu) */
   .tool-panel.parcel-wide {
     width: 285px;
     max-width: calc(100vw - 72px);
@@ -975,12 +975,6 @@
     color: #1a73e8;
   }
 
-  .parcel-table td.cm-val {
-    text-align: right;
-    font-weight: bold;
-    color: #c5221f;
-  }
-
   .parcel-paste-box {
     display: none;
     flex-direction: column;
@@ -1011,7 +1005,7 @@
     border-color: #1a73e8;
   }
 
-  /* Nhãn đỉnh & nhãn chiều dài cạnh (cm) hiển thị trực tiếp trên bản đồ */
+  /* Nhãn đỉnh & nhãn chiều dài cạnh (m) xoay song song cạnh thửa trên bản đồ */
   .parcel-vertex-badge {
     width: 22px;
     height: 22px;
@@ -1034,20 +1028,111 @@
     background: #d93025;
   }
 
-  .parcel-edge-label {
-    background: rgba(255, 255, 255, 0.94);
-    color: #b31412;
-    border: 1px solid #d93025;
-    border-radius: 4px;
-    padding: 1px 4px;
-    font-family: Consolas, Monaco, monospace;
+  .measure-mode-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
+
+  .measure-mode-grid .action-btn {
+    padding: 6px 4px;
+    white-space: nowrap;
+  }
+
+  .parcel-color-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    background: #f8f9fa;
+    border: 1px solid #e8eaed;
+    border-radius: 6px;
+    padding: 4px 7px;
     font-size: 10px;
     font-weight: bold;
-    white-space: nowrap;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+    color: #3c4043;
+  }
+
+  .parcel-swatches {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .parcel-swatch {
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(0, 0, 0, 0.25);
+    padding: 0;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .parcel-swatch.active {
+    border: 2px solid #1a73e8;
+    box-shadow: 0 0 0 1px #ffffff inset;
+    transform: scale(1.1);
+  }
+
+  .parcel-color-picker {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    flex: 0 0 18px;
+    padding: 0;
+    margin: 0;
+    border: 1px solid rgba(0, 0, 0, 0.32);
+    border-radius: 4px;
+    background: transparent;
+    cursor: pointer;
+    overflow: hidden;
+  }
+
+  .parcel-color-picker::-webkit-color-swatch-wrapper { padding: 0; }
+  .parcel-color-picker::-webkit-color-swatch { border: none; border-radius: 3px; }
+  .parcel-color-picker::-moz-color-swatch { border: none; border-radius: 3px; }
+
+  .parcel-pin-info {
+    display: none;
+    background: #fff8e1;
+    border: 1px solid #ffe082;
+    border-radius: 6px;
+    padding: 5px 7px;
+    font-size: 10.5px;
+    line-height: 1.35;
+    color: #3c4043;
+    max-height: 92px;
+    overflow-y: auto;
+    word-break: break-word;
+  }
+
+  .parcel-pin-info.show {
+    display: block;
+  }
+
+  .parcel-edge-label-wrap {
     pointer-events: none;
-    transform: translate(-50%, -50%);
+    overflow: visible !important;
+  }
+
+  .parcel-edge-label {
+    background: rgba(255, 255, 255, 0.88);
+    color: #b31412;
+    border: 1px solid rgba(217, 48, 37, 0.65);
+    border-radius: 3px;
+    padding: 0 3px;
+    font-family: Consolas, Monaco, monospace;
+    font-size: 9.5px;
+    font-weight: bold;
+    line-height: 1.35;
+    white-space: nowrap;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+    pointer-events: none;
     display: inline-block;
+    transform-origin: center center;
+    will-change: transform;
   }
 
   .popup-parcel-btn {
@@ -1174,32 +1259,47 @@
         <button type="button" class="panel-close" onclick="toggleMeasurePanel(false)" title="Đóng">✕</button>
       </div>
       <div class="tool-body">
-        <div class="btn-row">
+        <div class="measure-mode-grid">
           <button type="button" class="action-btn active-mode" id="modeDistBtn" onclick="setMeasureMode('distance')">Khoảng cách</button>
           <button type="button" class="action-btn" id="modeAreaBtn" onclick="setMeasureMode('area')">Diện tích</button>
-          <button type="button" class="action-btn" id="modeParcelBtn" onclick="setMeasureMode('parcel')">Thửa đất</button>
+          <button type="button" class="action-btn" id="modeParcelBtn" onclick="setMeasureMode('parcel')">Vẽ thửa</button>
+          <button type="button" class="action-btn" id="modeAutoParcelBtn" onclick="setMeasureMode('auto_parcel')">🎯 Chọn thửa</button>
         </div>
         <div class="measure-result" id="measureResult">0.00 m</div>
         <div class="measure-hint" id="measureHint">Chạm/nhấp lên bản đồ để thêm điểm đo</div>
 
         <div class="parcel-section" id="parcelSection">
+          <div class="parcel-pin-info" id="parcelPinInfo"></div>
+
           <div class="parcel-toggles">
             <label title="Ẩn/hiện số thứ tự đỉnh 1, 2, 3... trên bản đồ">
               <input type="checkbox" id="chkShowVertices" checked onchange="toggleParcelOption('vertices', this.checked)">
               <span>Đỉnh (1,2,3...)</span>
             </label>
-            <label title="Ẩn/hiện nhãn chiều dài cạnh theo đơn vị cm">
+            <label title="Ẩn/hiện kích thước từng cạnh song song theo cạnh thửa (m)">
               <input type="checkbox" id="chkShowEdges" checked onchange="toggleParcelOption('edges', this.checked)">
-              <span>Cạnh (cm)</span>
+              <span>Cạnh (m)</span>
             </label>
           </div>
 
-          <div class="btn-row">
-            <button type="button" class="action-btn" onclick="copyParcelReport()" title="Sao chép diện tích (m²), chu vi, đỉnh X/Y và cạnh (cm)">📋 Copy bảng</button>
-            <button type="button" class="action-btn" onclick="toggleParcelPasteBox()" title="Dán danh sách tọa độ X, Y VN-2000 từ Excel/Sổ đỏ">📥 Dán X,Y</button>
-            <button type="button" class="action-btn" onclick="zoomToParcel()" title="Phóng tới toàn bộ thửa đất">🎯</button>
+          <div class="parcel-color-row">
+            <span>Màu tô:</span>
+            <div class="parcel-swatches" id="parcelSwatches">
+              <button type="button" class="parcel-swatch active" style="background:#ffc107" title="Vàng" onclick="setParcelFillColor('#ffc107')"></button>
+              <button type="button" class="parcel-swatch" style="background:#ff5722" title="Cam đỏ" onclick="setParcelFillColor('#ff5722')"></button>
+              <button type="button" class="parcel-swatch" style="background:#00e676" title="Xanh lá" onclick="setParcelFillColor('#00e676')"></button>
+              <button type="button" class="parcel-swatch" style="background:#00bcd4" title="Xanh ngọc" onclick="setParcelFillColor('#00bcd4')"></button>
+              <button type="button" class="parcel-swatch" style="background:#e91e63" title="Hồng" onclick="setParcelFillColor('#e91e63')"></button>
+              <input type="color" class="parcel-color-picker" id="parcelFillPicker" value="#ffc107" title="Chọn màu tô tùy ý" oninput="setParcelFillColor(this.value, false)" onchange="setParcelFillColor(this.value, true)">
+            </div>
           </div>
-          <div class="parcel-copy-ok" id="parcelCopyOk">✓ Đã sao chép bảng tọa độ & cạnh!</div>
+
+          <div class="btn-row">
+            <button type="button" class="action-btn" style="white-space:nowrap;" onclick="copyParcelReport()" title="Sao chép diện tích (m²), chu vi (m), đỉnh X/Y và cạnh (m)">📋 Copy</button>
+            <button type="button" class="action-btn" style="white-space:nowrap;" onclick="toggleParcelPasteBox()" title="Dán danh sách tọa độ X, Y VN-2000 từ Excel/Sổ đỏ">📥 Dán X,Y</button>
+            <button type="button" class="action-btn" style="flex:0 0 38px;" onclick="zoomToParcel()" title="Phóng tới toàn bộ thửa đất">🎯</button>
+          </div>
+          <div class="parcel-copy-ok" id="parcelCopyOk">✓ Đã sao chép bảng tọa độ & cạnh (m)!</div>
 
           <div class="parcel-paste-box" id="parcelPasteBox">
             <div style="font-size:10px;color:#3c4043;font-weight:bold;">Dán tọa độ VN-2000 (mỗi dòng 1 đỉnh: <code>X, Y</code>):</div>
@@ -1211,7 +1311,7 @@
           </div>
 
           <div class="parcel-subtabs" id="parcelSubtabs">
-            <button type="button" class="parcel-subtab active" id="tabEdgesBtn" onclick="setParcelTableTab('edges')">Cạnh (cm)</button>
+            <button type="button" class="parcel-subtab active" id="tabEdgesBtn" onclick="setParcelTableTab('edges')">Cạnh (m)</button>
             <button type="button" class="parcel-subtab" id="tabVerticesBtn" onclick="setParcelTableTab('vertices')">Đỉnh (X,Y)</button>
           </div>
 
@@ -2135,8 +2235,10 @@
     }
 
     // =========================================================
-    // 4. ĐO KHOẢNG CÁCH / DIỆN TÍCH / TÍNH DIỆN TÍCH 1 THỬA ĐẤT (VN-2000)
-    //    - Cạnh (cm), Diện tích (m²), Chu vi, Hiển thị đỉnh cạnh thửa kéo thả được
+    // 4. ĐO KHOẢNG CÁCH / DIỆN TÍCH / VẼ THỬA / CHỌN THỬA TỰ ĐỘNG (VN-2000)
+    //    - Đơn vị chuẩn mét (m) & m² (không dùng cm)
+    //    - Nhãn kích thước cạnh xoay SONG SONG theo hướng cạnh thửa (tự cập nhật khi zoom/kéo đỉnh)
+    //    - Tab "Chọn thửa": bấm vào giữa thửa đất hoặc vùng là tự dò ranh, tô màu, hiện cạnh & đỉnh
     // =========================================================
     let isMeasuring = false;
     let measureMode = 'distance';
@@ -2145,17 +2247,129 @@
     let showParcelVertices = true;
     let showParcelEdges = true;
     let parcelTableTab = 'edges';
+    let parcelFillColor = '#ffc107';
+    let parcelFillOpacity = 0.42;
     let parcelGeomRegistry = new Map();
     let parcelRegCounter = 1;
     let lastParcelShapeLayer = null;
     let parcelEdgeMarkers = [];
+    let matchedParcelInfoHtml = '';
     let lastClickedPopupLatLng = null;
     let lastAddedPtTime = 0;
     let lastAddedPtLatLng = null;
 
-    function formatCmValue(meters) {
-      const cm = meters * 100;
-      return cm % 1 === 0 ? `${cm.toFixed(0)}` : `${cm.toFixed(1)}`;
+    function isParcelMode(mode = measureMode) {
+      return mode === 'parcel' || mode === 'auto_parcel';
+    }
+
+    function formatMeterVal(meters) {
+      return `${meters.toFixed(2)} m`;
+    }
+
+    function formatAreaNumber(areaM2) {
+      return areaM2.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function getEdgeBorderColor(fillHex) {
+      const h = String(fillHex || '#ffc107').replace('#', '');
+      if (h.length !== 6) return '#d93025';
+      const r = parseInt(h.slice(0, 2), 16);
+      const g = parseInt(h.slice(2, 4), 16);
+      const b = parseInt(h.slice(4, 6), 16);
+      if (r > 200 && g < 110 && b < 80) return '#b31412';
+      return '#d93025';
+    }
+
+    function setParcelFillColor(hex, shouldSave = true) {
+      if (!hex || !/^#[0-9a-fA-F]{6}$/.test(hex)) return;
+      parcelFillColor = hex.toLowerCase();
+      const picker = document.getElementById('parcelFillPicker');
+      if (picker) picker.value = parcelFillColor;
+      document.querySelectorAll('.parcel-swatch').forEach(btn => {
+        const bc = normalizeHexColor(btn.style.backgroundColor || '', '');
+        btn.classList.toggle('active', bc === parcelFillColor);
+      });
+      if (lastParcelShapeLayer && lastParcelShapeLayer.setStyle && measurePoints.length >= 3) {
+        lastParcelShapeLayer.setStyle({
+          color: getEdgeBorderColor(parcelFillColor),
+          fillColor: parcelFillColor,
+          fillOpacity: parcelFillOpacity
+        });
+      }
+      if (shouldSave && typeof saveAppStateDebounced === 'function') {
+        saveAppStateDebounced(150);
+      }
+    }
+
+    function getParcelHintText(mode = measureMode) {
+      if (mode === 'auto_parcel') {
+        return 'Kích vào giữa thửa đất hoặc vùng khép kín để tự tô màu, tính diện tích (m²), hiện cạnh (m) & đỉnh';
+      }
+      if (mode === 'parcel') {
+        return 'Chạm thêm đỉnh, kéo đỉnh để chỉnh, hoặc bấm thửa đất → Đo thửa này';
+      }
+      return 'Chạm/nhấp lên bản đồ để thêm điểm đo';
+    }
+
+    // Tính vị trí đặt nhãn (song song + lệch nhẹ ra ngoài đường biên để không đè lên nét vẽ & đỉnh) và góc xoay đọc xuôi
+    function computeEdgeLabelPlacement(latLngA, latLngB, outwardSign = 1, distM = 0) {
+      const pA = map.latLngToLayerPoint(latLngA);
+      const pB = map.latLngToLayerPoint(latLngB);
+      const dx = pB.x - pA.x;
+      const dy = pB.y - pA.y;
+      const screenLen = Math.hypot(dx, dy);
+
+      let angleDeg = Math.atan2(dy, dx) * 180 / Math.PI;
+      if (angleDeg > 90) angleDeg -= 180;
+      else if (angleDeg < -90) angleDeg += 180;
+
+      const midX = (pA.x + pB.x) / 2;
+      const midY = (pA.y + pB.y) / 2;
+
+      let offsetX = 0, offsetY = 0;
+      if (screenLen > 1) {
+        const nx = -dy / screenLen;
+        const ny = dx / screenLen;
+        const offsetPx = screenLen < 38 ? 11 : 9;
+        offsetX = nx * offsetPx * outwardSign;
+        offsetY = ny * offsetPx * outwardSign;
+      }
+
+      return {
+        latlng: map.layerPointToLatLng(L.point(midX + offsetX, midY + offsetY)),
+        angleDeg: Number(angleDeg.toFixed(2)),
+        screenLen: screenLen,
+        text: formatMeterVal(distM)
+      };
+    }
+
+    function getPolygonOutwardNormalSign(points) {
+      if (points.length < 3) return 1;
+      const sPts = points.map(pt => map.latLngToLayerPoint(pt));
+      let a2 = 0;
+      for (let i = 0; i < sPts.length; i++) {
+        const j = (i + 1) % sPts.length;
+        a2 += sPts[i].x * sPts[j].y - sPts[j].x * sPts[i].y;
+      }
+      // Trong hệ tọa độ màn hình (Y hướng xuống): a2 > 0 => (-dy, dx) hướng vào trong, đảo dấu để đẩy nhãn ra phía ngoài
+      return a2 >= 0 ? -1 : 1;
+    }
+
+    function buildEdgeLabelIcon(placement) {
+      if (placement.screenLen < 20) {
+        return L.divIcon({
+          className: 'parcel-edge-label-wrap',
+          html: '',
+          iconSize: [0, 0],
+          iconAnchor: [0, 0]
+        });
+      }
+      return L.divIcon({
+        className: 'parcel-edge-label-wrap',
+        html: `<span class="parcel-edge-label" style="transform:translate(-50%,-50%) rotate(${placement.angleDeg}deg);">${placement.text}</span>`,
+        iconSize: [0, 0],
+        iconAnchor: [0, 0]
+      });
     }
 
     function addMeasurePointSafely(latlng) {
@@ -2166,6 +2380,13 @@
       }
       lastAddedPtTime = now;
       lastAddedPtLatLng = latlng;
+
+      if (measureMode === 'auto_parcel') {
+        selectParcelAtLatLng(latlng);
+        return;
+      }
+
+      matchedParcelInfoHtml = '';
       measurePoints.push(latlng);
       renderMeasure();
     }
@@ -2186,11 +2407,8 @@
             fromIdx: i,
             toIdx: j,
             distM: distM,
-            distCm: distM * 100,
-            midLatLng: L.latLng(
-              (points[i].lat + points[j].lat) / 2,
-              (points[i].lng + points[j].lng) / 2
-            )
+            latLngA: points[i],
+            latLngB: points[j]
           });
         }
       }
@@ -2204,7 +2422,427 @@
         areaM2 = Math.abs(areaM2) / 2;
       }
 
-      return { vnPts, edges, perimeterM, perimeterCm: perimeterM * 100, areaM2 };
+      return { vnPts, edges, perimeterM, areaM2 };
+    }
+
+    // ---------------------------------------------------------
+    // THUẬT TOÁN TỰ ĐỘNG DÒ RANH THỬA ĐẤT / VÙNG KHÉP KÍN TẠI ĐIỂM KÍCH
+    // Hỗ trợ cả dữ liệu đường (LineString/MultiLineString từ KML/KMZ/DXF/CAD)
+    // lẫn dữ liệu vùng (Polygon/MultiPolygon) đang hiển thị trên bản đồ
+    // ---------------------------------------------------------
+    function makeLocalProjection(centerLatLng) {
+      const lat0Deg = centerLatLng.lat;
+      const lng0Deg = centerLatLng.lng;
+      const lat0 = lat0Deg * Math.PI / 180;
+      const a = 6378137.0;
+      const f = 1 / 298.257223563;
+      const e2 = 2 * f - f * f;
+      const sinLat = Math.sin(lat0);
+      const M = a * (1 - e2) / Math.pow(1 - e2 * sinLat * sinLat, 1.5);
+      const N = a / Math.sqrt(1 - e2 * sinLat * sinLat);
+      const k0 = 0.9999;
+      const rad = Math.PI / 180;
+      const scaleX = N * Math.cos(lat0) * k0 * rad;
+      const scaleY = M * k0 * rad;
+
+      return {
+        toXY: (lng, lat) => [(lng - lng0Deg) * scaleX, (lat - lat0Deg) * scaleY],
+        toLatLng: (x, y) => L.latLng(lat0Deg + y / scaleY, lng0Deg + x / scaleX)
+      };
+    }
+
+    function pointInRingXY(px, py, ring) {
+      let inside = false;
+      const n = ring.length;
+      for (let i = 0, j = n - 1; i < n; j = i++) {
+        const xi = ring[i][0], yi = ring[i][1];
+        const xj = ring[j][0], yj = ring[j][1];
+        if (((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi) + xi)) {
+          inside = !inside;
+        }
+      }
+      return inside;
+    }
+
+    function signedArea2XY(poly) {
+      let a2 = 0;
+      const n = poly.length;
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        a2 += poly[i][0] * poly[j][1] - poly[j][0] * poly[i][1];
+      }
+      return a2;
+    }
+
+    function pushCoordLineSegments(coords, proj, outSegs) {
+      if (!Array.isArray(coords) || coords.length < 2) return;
+      let prev = null;
+      for (let i = 0; i < coords.length; i++) {
+        const c = coords[i];
+        if (!c || c.length < 2) continue;
+        const lng = Number(c[0]), lat = Number(c[1]);
+        if (isNaN(lng) || isNaN(lat)) continue;
+        const pt = proj.toXY(lng, lat);
+        if (prev && Math.hypot(pt[0] - prev[0], pt[1] - prev[1]) > 0.02) {
+          outSegs.push([prev, pt]);
+        }
+        prev = pt;
+      }
+    }
+
+    function tracePlanarFaceAtOrigin(allSegs, radiusM, snapTol, maxSegs = 680) {
+      let localSegs = [];
+      for (let i = 0; i < allSegs.length; i++) {
+        const s = allSegs[i];
+        const ax = s[0][0], ay = s[0][1], bx = s[1][0], by = s[1][1];
+        if (Math.max(ax, bx) < -radiusM || Math.min(ax, bx) > radiusM) continue;
+        if (Math.max(ay, by) < -radiusM || Math.min(ay, by) > radiusM) continue;
+        localSegs.push(s);
+      }
+      if (localSegs.length < 3) return null;
+
+      if (localSegs.length > maxSegs) {
+        localSegs.sort((s1, s2) => {
+          const d1 = Math.hypot((s1[0][0] + s1[1][0]) / 2, (s1[0][1] + s1[1][1]) / 2);
+          const d2 = Math.hypot((s2[0][0] + s2[1][0]) / 2, (s2[0][1] + s2[1][1]) / 2);
+          return d1 - d2;
+        });
+        localSegs = localSegs.slice(0, maxSegs);
+      }
+
+      const n = localSegs.length;
+      const ts = new Array(n);
+      for (let i = 0; i < n; i++) ts[i] = [0, 1];
+
+      // 1. Cắt giao nhau & bắt dính chữ T (T-junction) giữa các đoạn thẳng
+      for (let i = 0; i < n; i++) {
+        const ax = localSegs[i][0][0], ay = localSegs[i][0][1];
+        const bx = localSegs[i][1][0], by = localSegs[i][1][1];
+        const minIx = Math.min(ax, bx) - snapTol, maxIx = Math.max(ax, bx) + snapTol;
+        const minIy = Math.min(ay, by) - snapTol, maxIy = Math.max(ay, by) + snapTol;
+        const dx1 = bx - ax, dy1 = by - ay;
+        const l1sq = dx1 * dx1 + dy1 * dy1;
+        if (l1sq < 1e-6) continue;
+        const l1 = Math.sqrt(l1sq);
+        const tEps = snapTol / l1;
+
+        for (let j = i + 1; j < n; j++) {
+          const cx = localSegs[j][0][0], cy = localSegs[j][0][1];
+          const dx = localSegs[j][1][0], dy = localSegs[j][1][1];
+          if (Math.max(cx, dx) < minIx || Math.min(cx, dx) > maxIx) continue;
+          if (Math.max(cy, dy) < minIy || Math.min(cy, dy) > maxIy) continue;
+
+          const dx2 = dx - cx, dy2 = dy - cy;
+          const l2sq = dx2 * dx2 + dy2 * dy2;
+          if (l2sq < 1e-6) continue;
+          const l2 = Math.sqrt(l2sq);
+          const uEps = snapTol / l2;
+
+          const denom = dx1 * dy2 - dy1 * dx2;
+          if (Math.abs(denom) > 1e-9) {
+            const t = ((cx - ax) * dy2 - (cy - ay) * dx2) / denom;
+            const u = ((cx - ax) * dy1 - (cy - ay) * dx1) / denom;
+            if (t >= -tEps && t <= 1 + tEps && u >= -uEps && u <= 1 + uEps) {
+              ts[i].push(Math.max(0, Math.min(1, t)));
+              ts[j].push(Math.max(0, Math.min(1, u)));
+            }
+          }
+
+          const checkPts1 = [[cx, cy], [dx, dy]];
+          for (let k = 0; k < 2; k++) {
+            const ex = checkPts1[k][0], ey = checkPts1[k][1];
+            const tt = ((ex - ax) * dx1 + (ey - ay) * dy1) / l1sq;
+            if (tt > 0 && tt < 1) {
+              const px = ax + tt * dx1, py = ay + tt * dy1;
+              if (Math.hypot(ex - px, ey - py) <= snapTol) ts[i].push(tt);
+            }
+          }
+          const checkPts2 = [[ax, ay], [bx, by]];
+          for (let k = 0; k < 2; k++) {
+            const ex = checkPts2[k][0], ey = checkPts2[k][1];
+            const uu = ((ex - cx) * dx2 + (ey - cy) * dy2) / l2sq;
+            if (uu > 0 && uu < 1) {
+              const px = cx + uu * dx2, py = cy + uu * dy2;
+              if (Math.hypot(ex - px, ey - py) <= snapTol) ts[j].push(uu);
+            }
+          }
+        }
+      }
+
+      // 2. Gom các đỉnh trùng/gần nhau bằng lưới không gian
+      const cell = Math.max(snapTol, 0.25);
+      const grid = new Map();
+      const nodes = [];
+
+      function getNode(x, y) {
+        const gx = Math.floor(x / cell);
+        const gy = Math.floor(y / cell);
+        for (let ox = -1; ox <= 1; ox++) {
+          for (let oy = -1; oy <= 1; oy++) {
+            const bucket = grid.get(`${gx + ox},${gy + oy}`);
+            if (!bucket) continue;
+            for (let k = 0; k < bucket.length; k++) {
+              const idx = bucket[k];
+              const nd = nodes[idx];
+              const cx = nd[0] / nd[2], cy = nd[1] / nd[2];
+              if (Math.abs(x - cx) <= snapTol && Math.abs(y - cy) <= snapTol && Math.hypot(x - cx, y - cy) <= snapTol) {
+                nd[0] += x; nd[1] += y; nd[2] += 1;
+                return idx;
+              }
+            }
+          }
+        }
+        const idx = nodes.length;
+        nodes.push([x, y, 1]);
+        const key = `${gx},${gy}`;
+        if (!grid.has(key)) grid.set(key, []);
+        grid.get(key).push(idx);
+        return idx;
+      }
+
+      const edgeSet = new Set();
+      for (let i = 0; i < n; i++) {
+        const list = ts[i].sort((a, b) => a - b);
+        const ax = localSegs[i][0][0], ay = localSegs[i][0][1];
+        const bx = localSegs[i][1][0], by = localSegs[i][1][1];
+        let prev = null;
+        for (let k = 0; k < list.length; k++) {
+          const t = list[k];
+          const nid = getNode(ax + t * (bx - ax), ay + t * (by - ay));
+          if (prev !== null && nid !== prev) {
+            const a = prev < nid ? prev : nid;
+            const b = prev < nid ? nid : prev;
+            edgeSet.add(`${a}|${b}`);
+          }
+          prev = nid;
+        }
+      }
+
+      const coords = nodes.map(nd => [nd[0] / nd[2], nd[1] / nd[2]]);
+      const adj = new Map();
+      for (let i = 0; i < coords.length; i++) adj.set(i, new Set());
+      edgeSet.forEach(key => {
+        const parts = key.split('|');
+        const u = parseInt(parts[0], 10), v = parseInt(parts[1], 10);
+        adj.get(u).add(v);
+        adj.get(v).add(u);
+      });
+
+      // 3. Cắt bỏ các nhánh cụt (degree <= 1)
+      let pruned = true;
+      while (pruned) {
+        pruned = false;
+        for (const [u, nbrs] of Array.from(adj.entries())) {
+          if (nbrs.size <= 1) {
+            nbrs.forEach(v => {
+              const vn = adj.get(v);
+              if (vn) vn.delete(u);
+            });
+            adj.delete(u);
+            pruned = true;
+          }
+        }
+      }
+      if (adj.size < 3) return null;
+
+      // 4. Lần theo các mặt kín CCW và chọn mặt nhỏ nhất chứa điểm (0, 0)
+      const sortedNbrs = new Map();
+      adj.forEach((nbrs, u) => {
+        const ux = coords[u][0], uy = coords[u][1];
+        const arr = Array.from(nbrs).sort((v1, v2) =>
+          Math.atan2(coords[v1][1] - uy, coords[v1][0] - ux) - Math.atan2(coords[v2][1] - uy, coords[v2][0] - ux)
+        );
+        sortedNbrs.set(u, arr);
+      });
+
+      const visited = new Set();
+      let best = null;
+
+      for (const [u, nbrs] of sortedNbrs.entries()) {
+        for (let k = 0; k < nbrs.length; k++) {
+          const v = nbrs[k];
+          const startKey = `${u}>${v}`;
+          if (visited.has(startKey)) continue;
+
+          const face = [];
+          let cu = u, cv = v;
+          let closedOk = false;
+          for (let step = 0; step < 500; step++) {
+            const ek = `${cu}>${cv}`;
+            if (visited.has(ek)) {
+              closedOk = (cu === u && cv === v);
+              break;
+            }
+            visited.add(ek);
+            face.push(cu);
+            const cNbrs = sortedNbrs.get(cv);
+            if (!cNbrs || cNbrs.length === 0) break;
+            const pos = cNbrs.indexOf(cu);
+            if (pos === -1) break;
+            const nxt = cNbrs[(pos - 1 + cNbrs.length) % cNbrs.length];
+            cu = cv;
+            cv = nxt;
+          }
+          if (!closedOk || face.length < 3) continue;
+
+          const poly = face.map(id => coords[id]);
+          const a2 = signedArea2XY(poly);
+          if (a2 > 2.0 && pointInRingXY(0, 0, poly)) {
+            const area = a2 / 2;
+            if (!best || area < best.area) {
+              best = { area, poly };
+            }
+          }
+        }
+      }
+
+      return best;
+    }
+
+    function detectEnclosingRegionAt(clickLatLng) {
+      const proj = makeLocalProjection(clickLatLng);
+      const lotLineSegs = [];
+      const allLineSegs = [];
+      const polyCandidates = [];
+      const pointPins = [];
+
+      const lotNameRegex = /thửa|thua|lô\b|parcel|lot\b|plot\b/i;
+
+      mapDatasets.forEach(ds => {
+        if (!ds.visible) return;
+        ds.subLayers.forEach(sub => {
+          if (!sub.visible || sub.type === 'image' || !sub.layer || !sub.layer.eachLayer) return;
+          const isLotLayer = lotNameRegex.test(sub.name || '');
+
+          sub.layer.eachLayer(lyr => {
+            const feat = lyr.feature;
+            if (!feat || !feat.geometry) return;
+            const g = feat.geometry;
+            const props = feat.properties || {};
+
+            if (g.type === 'LineString') {
+              pushCoordLineSegments(g.coordinates, proj, allLineSegs);
+              if (isLotLayer) pushCoordLineSegments(g.coordinates, proj, lotLineSegs);
+            } else if (g.type === 'MultiLineString' && Array.isArray(g.coordinates)) {
+              g.coordinates.forEach(arr => {
+                pushCoordLineSegments(arr, proj, allLineSegs);
+                if (isLotLayer) pushCoordLineSegments(arr, proj, lotLineSegs);
+              });
+            } else if (g.type === 'Polygon' || g.type === 'MultiPolygon') {
+              const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
+              polys.forEach(rings => {
+                if (!Array.isArray(rings) || !rings[0]) return;
+                const outerXY = rings[0].map(c => proj.toXY(Number(c[0]), Number(c[1])));
+                if (outerXY.length < 3) return;
+                if (Math.hypot(outerXY[0][0] - outerXY[outerXY.length - 1][0], outerXY[0][1] - outerXY[outerXY.length - 1][1]) < 0.05) {
+                  outerXY.pop();
+                }
+                if (outerXY.length < 3) return;
+                if (!pointInRingXY(0, 0, outerXY)) return;
+                let inHole = false;
+                for (let h = 1; h < rings.length; h++) {
+                  const holeXY = rings[h].map(c => proj.toXY(Number(c[0]), Number(c[1])));
+                  if (holeXY.length >= 3 && pointInRingXY(0, 0, holeXY)) { inHole = true; break; }
+                }
+                if (inHole) return;
+                const area = Math.abs(signedArea2XY(outerXY)) / 2;
+                if (area > 1.0) {
+                  polyCandidates.push({ area, poly: outerXY, props, source: 'polygon' });
+                }
+              });
+            } else if (g.type === 'Point' && Array.isArray(g.coordinates) && g.coordinates.length >= 2) {
+              const pXY = proj.toXY(Number(g.coordinates[0]), Number(g.coordinates[1]));
+              if (Math.abs(pXY[0]) <= 350 && Math.abs(pXY[1]) <= 350) {
+                pointPins.push({ xy: pXY, props });
+              }
+            }
+          });
+        });
+      });
+
+      let bestFace = null;
+      if (lotLineSegs.length >= 3) {
+        bestFace = tracePlanarFaceAtOrigin(lotLineSegs, 120, 0.22);
+        if (!bestFace) bestFace = tracePlanarFaceAtOrigin(lotLineSegs, 280, 0.50);
+      }
+
+      if (!bestFace && allLineSegs.length >= 3) {
+        bestFace = tracePlanarFaceAtOrigin(allLineSegs, 140, 0.25);
+        if (!bestFace) bestFace = tracePlanarFaceAtOrigin(allLineSegs, 320, 0.60);
+      }
+
+      polyCandidates.sort((a, b) => a.area - b.area);
+      const bestPoly = polyCandidates.length > 0 ? polyCandidates[0] : null;
+
+      let chosen = null;
+      if (bestFace && bestPoly) {
+        chosen = bestFace.area <= bestPoly.area ? { ...bestFace, source: 'lines', props: null } : bestPoly;
+      } else if (bestFace) {
+        chosen = { ...bestFace, source: 'lines', props: null };
+      } else if (bestPoly) {
+        chosen = bestPoly;
+      }
+
+      if (!chosen) return null;
+
+      const insidePins = pointPins.filter(pin => pointInRingXY(pin.xy[0], pin.xy[1], chosen.poly));
+
+      const latlngs = [];
+      for (let i = 0; i < chosen.poly.length; i++) {
+        const pt = proj.toLatLng(chosen.poly[i][0], chosen.poly[i][1]);
+        if (latlngs.length === 0 || latlngs[latlngs.length - 1].distanceTo(pt) > 0.05) {
+          latlngs.push(pt);
+        }
+      }
+      if (latlngs.length > 3 && latlngs[0].distanceTo(latlngs[latlngs.length - 1]) <= 0.05) {
+        latlngs.pop();
+      }
+      if (latlngs.length < 3) return null;
+
+      return {
+        latlngs,
+        source: chosen.source,
+        polyProps: chosen.props,
+        insidePins
+      };
+    }
+
+    function buildMatchedInfoHtml(detected) {
+      if (!detected) return '';
+      if (detected.insidePins && detected.insidePins.length > 0) {
+        const p = detected.insidePins[0].props || {};
+        let title = (p.name || '').trim();
+        if (!title && p['STT:']) {
+          title = `Thửa đất số TT ${String(p['STT:']).replace(/\.0$/, '')}`;
+        }
+        const desc = p.description || '';
+        const header = title ? `<b>📌 ${escapeHtml(title)}</b>` : '<b>📌 Thông tin thửa đất</b>';
+        const extra = detected.insidePins.length > 1 ? ` <small>(+${detected.insidePins.length - 1} ghim)</small>` : '';
+        return header + extra + (desc ? `<br>${sanitizePopupHtml(desc)}` : '');
+      }
+      if (detected.polyProps && (detected.polyProps.name || detected.polyProps.description)) {
+        const title = (detected.polyProps.name || '').trim();
+        const desc = detected.polyProps.description || '';
+        return (title ? `<b>📌 ${escapeHtml(title)}</b><br>` : '') + (desc ? sanitizePopupHtml(desc) : '');
+      }
+      return '';
+    }
+
+    function selectParcelAtLatLng(latlng) {
+      const hintEl = document.getElementById('measureHint');
+      const detected = detectEnclosingRegionAt(latlng);
+      if (!detected) {
+        if (hintEl) {
+          hintEl.textContent = '⚠️ Chưa tìm thấy ranh thửa khép kín tại điểm vừa bấm. Hãy phóng to hoặc chuyển sang tab "Vẽ thửa".';
+        }
+        return;
+      }
+      measurePoints = detected.latlngs;
+      matchedParcelInfoHtml = buildMatchedInfoHtml(detected);
+      if (hintEl) {
+        hintEl.textContent = `✓ Đã nhận diện thửa (${measurePoints.length} đỉnh). Kích thửa khác để đổi, hoặc kéo đỉnh để chỉnh.`;
+      }
+      renderMeasure();
     }
 
     function toggleMeasurePanel(forceState) {
@@ -2216,10 +2854,10 @@
         toggleEmbedMap('', false);
       }
       panel.classList.toggle('open', isOpen);
-      panel.classList.toggle('parcel-wide', isOpen && measureMode === 'parcel');
+      panel.classList.toggle('parcel-wide', isOpen && isParcelMode());
       btn.classList.toggle('active', isOpen);
       isMeasuring = isOpen;
-      map.getContainer().style.cursor = isMeasuring ? 'crosshair' : '';
+      map.getContainer().style.cursor = isMeasuring ? (measureMode === 'auto_parcel' ? 'pointer' : 'crosshair') : '';
       if (isOpen) renderMeasure();
     }
 
@@ -2228,16 +2866,17 @@
       document.getElementById('modeDistBtn').classList.toggle('active-mode', mode === 'distance');
       document.getElementById('modeAreaBtn').classList.toggle('active-mode', mode === 'area');
       document.getElementById('modeParcelBtn').classList.toggle('active-mode', mode === 'parcel');
+      const autoBtn = document.getElementById('modeAutoParcelBtn');
+      if (autoBtn) autoBtn.classList.toggle('active-mode', mode === 'auto_parcel');
 
       const panel = document.getElementById('measurePanel');
-      panel.classList.toggle('parcel-wide', panel.classList.contains('open') && mode === 'parcel');
-      document.getElementById('parcelSection').classList.toggle('show', mode === 'parcel');
+      panel.classList.toggle('parcel-wide', panel.classList.contains('open') && isParcelMode(mode));
+      document.getElementById('parcelSection').classList.toggle('show', isParcelMode(mode));
 
       const hintEl = document.getElementById('measureHint');
-      if (hintEl) {
-        hintEl.textContent = mode === 'parcel'
-          ? 'Chạm thêm đỉnh, kéo đỉnh để chỉnh, hoặc bấm thửa đất → Đo thửa này'
-          : 'Chạm/nhấp lên bản đồ để thêm điểm đo';
+      if (hintEl) hintEl.textContent = getParcelHintText(mode);
+      if (isMeasuring) {
+        map.getContainer().style.cursor = mode === 'auto_parcel' ? 'pointer' : 'crosshair';
       }
       renderMeasure();
     }
@@ -2280,7 +2919,6 @@
         let b = parseFloat(nums[1].replace(',', '.'));
         if (isNaN(a) || isNaN(b)) continue;
         let x = a, y = b;
-        // Tự động nhận diện nếu người dùng dán Y trước X
         if (a < 900000 && b > 1000000) {
           x = b; y = a;
         }
@@ -2293,10 +2931,10 @@
         alert("Cần ít nhất 3 dòng tọa độ X, Y hợp lệ để tạo thửa đất.");
         return;
       }
-      // Bỏ đỉnh cuối nếu trùng đỉnh đầu
       if (pts.length > 3 && pts[0].distanceTo(pts[pts.length - 1]) < 0.01) {
         pts.pop();
       }
+      matchedParcelInfoHtml = '';
       measurePoints = pts;
       setMeasureMode('parcel');
       toggleMeasurePanel(true);
@@ -2345,12 +2983,12 @@
         `Số đỉnh: ${measurePoints.length}`
       ];
       if (measurePoints.length >= 3) {
-        lines.push(`Diện tích: ${m.areaM2.toFixed(2)} m²` + (m.areaM2 >= 10000 ? ` (${(m.areaM2 / 10000).toFixed(4)} ha)` : ''));
-        lines.push(`Chu vi: ${m.perimeterCm.toFixed(1)} cm (${m.perimeterM.toFixed(2)} m)`);
+        lines.push(`Diện tích: ${formatAreaNumber(m.areaM2)} m²` + (m.areaM2 >= 10000 ? ` (${(m.areaM2 / 10000).toFixed(4)} ha)` : ''));
+        lines.push(`Chu vi: ${m.perimeterM.toFixed(2)} m`);
       }
-      lines.push("", "DANH SÁCH CẠNH:");
+      lines.push("", "DANH SÁCH CẠNH (m):");
       m.edges.forEach(e => {
-        lines.push(`Đ${e.fromIdx + 1} -> Đ${e.toIdx + 1}: ${e.distCm.toFixed(1)} cm (${e.distM.toFixed(2)} m)`);
+        lines.push(`Đ${e.fromIdx + 1} -> Đ${e.toIdx + 1}: ${e.distM.toFixed(2)} m`);
       });
       lines.push("", "TỌA ĐỘ ĐỈNH (VN-2000 Gia Lai):");
       m.vnPts.forEach((p, idx) => {
@@ -2388,7 +3026,6 @@
       }
       if (rings.length === 0) return;
 
-      // Nếu MultiPolygon có nhiều phần, chọn phần chứa / gần vị trí người dùng vừa bấm
       let chosenRing = rings[0];
       if (rings.length > 1) {
         const refPt = lastClickedPopupLatLng || map.getCenter();
@@ -2408,7 +3045,6 @@
         .map(c => L.latLng(Number(c[1]), Number(c[0])))
         .filter(ll => !isNaN(ll.lat) && !isNaN(ll.lng));
 
-      // Bỏ đỉnh lặp lại cuối vòng KML/GeoJSON
       if (pts.length >= 2 && pts[0].distanceTo(pts[pts.length - 1]) < 0.01) {
         pts.pop();
       }
@@ -2418,14 +3054,9 @@
       }
 
       map.closePopup();
+      matchedParcelInfoHtml = '';
       measurePoints = pts;
-      measureMode = 'parcel';
-      document.getElementById('modeDistBtn').classList.toggle('active-mode', false);
-      document.getElementById('modeAreaBtn').classList.toggle('active-mode', false);
-      document.getElementById('modeParcelBtn').classList.toggle('active-mode', true);
-      document.getElementById('parcelSection').classList.add('show');
-      const hintEl = document.getElementById('measureHint');
-      if (hintEl) hintEl.textContent = 'Chạm thêm đỉnh, kéo đỉnh để chỉnh, hoặc bấm thửa đất → Đo thửa này';
+      setMeasureMode('parcel');
       toggleMeasurePanel(true);
       zoomToParcel();
     }
@@ -2439,7 +3070,10 @@
 
     function clearMeasure() {
       measurePoints = [];
+      matchedParcelInfoHtml = '';
       map.closePopup();
+      const hintEl = document.getElementById('measureHint');
+      if (hintEl) hintEl.textContent = getParcelHintText();
       renderMeasure();
     }
 
@@ -2451,10 +3085,23 @@
     function updateParcelSummaryAndTable(metrics) {
       const resultEl = document.getElementById('measureResult');
       const tableWrap = document.getElementById('parcelTableWrap');
+      const infoEl = document.getElementById('parcelPinInfo');
       const n = measurePoints.length;
 
+      if (infoEl) {
+        if (matchedParcelInfoHtml && n >= 3) {
+          infoEl.innerHTML = matchedParcelInfoHtml;
+          infoEl.classList.add('show');
+        } else {
+          infoEl.innerHTML = '';
+          infoEl.classList.remove('show');
+        }
+      }
+
       if (n === 0) {
-        resultEl.innerHTML = '0.00 m²<div class="measure-result-sub">Chưa chọn đỉnh thửa đất</div>';
+        resultEl.innerHTML = measureMode === 'auto_parcel'
+          ? '0.00 m²<div class="measure-result-sub">Kích vào giữa 1 thửa đất trên bản đồ</div>'
+          : '0.00 m²<div class="measure-result-sub">Chưa chọn đỉnh thửa đất</div>';
         if (tableWrap) tableWrap.style.display = 'none';
         return;
       }
@@ -2462,12 +3109,12 @@
       if (n >= 3) {
         const haStr = metrics.areaM2 >= 10000 ? ` (${(metrics.areaM2 / 10000).toFixed(4)} ha)` : '';
         resultEl.innerHTML =
-          `DT: ${metrics.areaM2.toFixed(2)} m²${haStr}` +
-          `<div class="measure-result-sub">Chu vi: ${metrics.perimeterCm.toFixed(1)} cm (${metrics.perimeterM.toFixed(2)} m) • ${n} đỉnh</div>`;
+          `DT: ${formatAreaNumber(metrics.areaM2)} m²${haStr}` +
+          `<div class="measure-result-sub">Chu vi: ${metrics.perimeterM.toFixed(2)} m • ${n} đỉnh</div>`;
       } else if (n === 2) {
         resultEl.innerHTML =
           `Cần ≥ 3 đỉnh` +
-          `<div class="measure-result-sub">Cạnh Đ1→Đ2: ${metrics.edges[0].distCm.toFixed(1)} cm (${metrics.edges[0].distM.toFixed(2)} m)</div>`;
+          `<div class="measure-result-sub">Cạnh Đ1→Đ2: ${metrics.edges[0].distM.toFixed(2)} m</div>`;
       } else {
         resultEl.innerHTML = `1 đỉnh<div class="measure-result-sub">Chạm thêm ít nhất 2 đỉnh nữa</div>`;
       }
@@ -2481,9 +3128,9 @@
           return;
         }
         tableWrap.innerHTML =
-          `<table class="parcel-table"><thead><tr><th>Cạnh</th><th style="text-align:right">Dài (cm)</th><th style="text-align:right">Dài (m)</th></tr></thead><tbody>` +
+          `<table class="parcel-table"><thead><tr><th>Cạnh</th><th style="text-align:right">Chiều dài (m)</th></tr></thead><tbody>` +
           metrics.edges.map(e =>
-            `<tr><td>Đ${e.fromIdx + 1} → Đ${e.toIdx + 1}</td><td class="cm-val">${e.distCm.toFixed(1)} cm</td><td class="num">${e.distM.toFixed(2)} m</td></tr>`
+            `<tr><td>Đ${e.fromIdx + 1} → Đ${e.toIdx + 1}</td><td class="num">${e.distM.toFixed(2)} m</td></tr>`
           ).join('') +
           `</tbody></table>`;
       } else {
@@ -2496,25 +3143,33 @@
       }
     }
 
+    function refreshParcelEdgeLabels() {
+      if (!isParcelMode() || !showParcelEdges || measurePoints.length < 2) return;
+      const metrics = computeParcelMetrics(measurePoints);
+      if (parcelEdgeMarkers.length !== metrics.edges.length) return;
+      const outwardSign = getPolygonOutwardNormalSign(measurePoints);
+      metrics.edges.forEach((e, idx) => {
+        const placement = computeEdgeLabelPlacement(e.latLngA, e.latLngB, outwardSign, e.distM);
+        const mk = parcelEdgeMarkers[idx];
+        mk.setLatLng(placement.latlng);
+        mk.setIcon(buildEdgeLabelIcon(placement));
+      });
+    }
+
     function updateParcelGeometryWhileDragging() {
       const metrics = computeParcelMetrics(measurePoints);
       if (lastParcelShapeLayer) {
         lastParcelShapeLayer.setLatLngs(measurePoints);
       }
-      if (showParcelEdges && parcelEdgeMarkers.length === metrics.edges.length) {
-        metrics.edges.forEach((e, idx) => {
-          const mk = parcelEdgeMarkers[idx];
-          mk.setLatLng(e.midLatLng);
-          mk.setIcon(L.divIcon({
-            className: '',
-            html: `<span class="parcel-edge-label">${formatCmValue(e.distM)} cm</span>`,
-            iconSize: [0, 0],
-            iconAnchor: [0, 0]
-          }));
-        });
-      }
+      refreshParcelEdgeLabels();
       updateParcelSummaryAndTable(metrics);
     }
+
+    map.on('zoomend', () => {
+      if (isParcelMode() && showParcelEdges && measurePoints.length >= 2) {
+        refreshParcelEdgeLabels();
+      }
+    });
 
     function renderMeasure() {
       measureLayerGroup.clearLayers();
@@ -2522,42 +3177,40 @@
       parcelEdgeMarkers = [];
       const resultEl = document.getElementById('measureResult');
       const parcelSec = document.getElementById('parcelSection');
-      if (parcelSec) parcelSec.classList.toggle('show', measureMode === 'parcel');
+      if (parcelSec) parcelSec.classList.toggle('show', isParcelMode());
 
-      if (measureMode === 'parcel') {
+      if (isParcelMode()) {
         const metrics = computeParcelMetrics(measurePoints);
+        const borderCol = getEdgeBorderColor(parcelFillColor);
         if (measurePoints.length >= 3) {
           lastParcelShapeLayer = L.polygon(measurePoints, {
             pane: 'parcelOverlayPane',
-            color: '#d93025',
-            weight: 2.5,
-            fillColor: '#ff9800',
-            fillOpacity: 0.24,
+            color: borderCol,
+            weight: 3,
+            fillColor: parcelFillColor,
+            fillOpacity: parcelFillOpacity,
             interactive: false
           }).addTo(measureLayerGroup);
         } else if (measurePoints.length === 2) {
           lastParcelShapeLayer = L.polyline(measurePoints, {
             pane: 'parcelOverlayPane',
-            color: '#d93025',
+            color: borderCol,
             weight: 2.5,
             dashArray: '6, 4',
             interactive: false
           }).addTo(measureLayerGroup);
         }
 
-        // Nhãn chiều dài từng cạnh theo cm
+        // Nhãn chiều dài từng cạnh bằng mét (m), xoay SONG SONG đúng hướng cạnh thửa
         if (showParcelEdges && metrics.edges.length > 0) {
+          const outwardSign = getPolygonOutwardNormalSign(measurePoints);
           metrics.edges.forEach(e => {
-            const mk = L.marker(e.midLatLng, {
+            const placement = computeEdgeLabelPlacement(e.latLngA, e.latLngB, outwardSign, e.distM);
+            const mk = L.marker(placement.latlng, {
               pane: 'parcelOverlayPane',
               interactive: false,
               zIndexOffset: 200,
-              icon: L.divIcon({
-                className: '',
-                html: `<span class="parcel-edge-label">${formatCmValue(e.distM)} cm</span>`,
-                iconSize: [0, 0],
-                iconAnchor: [0, 0]
-              })
+              icon: buildEdgeLabelIcon(placement)
             }).addTo(measureLayerGroup);
             parcelEdgeMarkers.push(mk);
           });
@@ -2568,7 +3221,7 @@
           measurePoints.forEach((pt, idx) => {
             const vn = metrics.vnPts[idx];
             const adj = metrics.edges.filter(e => e.fromIdx === idx || e.toIdx === idx)
-              .map(e => `Đ${e.fromIdx + 1}→Đ${e.toIdx + 1}: <b>${e.distCm.toFixed(1)} cm</b>`).join('<br>');
+              .map(e => `Đ${e.fromIdx + 1}→Đ${e.toIdx + 1}: <b>${e.distM.toFixed(2)} m</b>`).join('<br>');
             const popupHtml =
               `<b>Đỉnh thửa Đ${idx + 1}</b><br>` +
               `X: ${vn[1].toFixed(3)}<br>Y: ${vn[0].toFixed(3)}<br>` +
@@ -2589,6 +3242,10 @@
               })
             }).bindPopup(popupHtml, { maxWidth: 230 }).addTo(measureLayerGroup);
 
+            vMarker.on('click', (ev) => {
+              if (ev.originalEvent) L.DomEvent.stopPropagation(ev.originalEvent);
+              L.DomEvent.stopPropagation(ev);
+            });
             vMarker.on('drag', (ev) => {
               measurePoints[idx] = ev.target.getLatLng();
               updateParcelGeometryWhileDragging();
@@ -2653,8 +3310,8 @@
             pane: 'parcelOverlayPane',
             color: '#d93025',
             weight: 2.5,
-            fillColor: '#ff9500',
-            fillOpacity: 0.3,
+            fillColor: parcelFillColor,
+            fillOpacity: 0.32,
             interactive: false
           }).addTo(measureLayerGroup);
 
@@ -2666,8 +3323,8 @@
           area = Math.abs(area) / 2;
 
           resultEl.textContent = area >= 10000
-            ? `${(area / 10000).toFixed(4)} ha (${area.toFixed(1)} m²)`
-            : `${area.toFixed(2)} m²`;
+            ? `${(area / 10000).toFixed(4)} ha (${formatAreaNumber(area)} m²)`
+            : `${formatAreaNumber(area)} m²`;
         } else if (measurePoints.length === 2) {
           L.polyline(measurePoints, { pane: 'parcelOverlayPane', color: '#d93025', weight: 2.5, dashArray: '6, 4', interactive: false }).addTo(measureLayerGroup);
           resultEl.textContent = 'Cần ít nhất 3 điểm';
@@ -3006,6 +3663,7 @@
           },
           isSatellite: !!isSatellite,
           currentOpacity: Math.round(currentOpacity * 100),
+          parcelFillColor: parcelFillColor,
           embedMaps,
           savedAt: Date.now()
         };
@@ -3631,7 +4289,7 @@
           if (isPolygon) {
             const pid = 'p_' + (parcelRegCounter++);
             parcelGeomRegistry.set(pid, geom);
-            popupHtml += `<br><button type="button" class="popup-parcel-btn" onclick="measurePolygonById('${pid}')">📐 Đo thửa này (m², cạnh cm, đỉnh)</button>`;
+            popupHtml += `<br><button type="button" class="popup-parcel-btn" onclick="measurePolygonById('${pid}')">📐 Đo thửa này (m², cạnh m, đỉnh)</button>`;
           }
           if (popupHtml) {
             layer.bindPopup(popupHtml, { maxWidth: 290 });
@@ -4268,6 +4926,11 @@
               lbl.textContent = 'Đường';
             }
             isSatellite = ui.isSatellite;
+          }
+
+          // 1b. Màu tô thửa đất đã chọn
+          if (typeof ui.parcelFillColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(ui.parcelFillColor)) {
+            setParcelFillColor(ui.parcelFillColor, false);
           }
 
           // 2. Thanh đậm/nhạt tổng
