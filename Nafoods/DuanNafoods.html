@@ -991,6 +991,10 @@
     overflow: hidden;
   }
 
+  #measurePanel .panel-header {
+    flex-shrink: 0;
+  }
+
   #measurePanel .tool-body {
     flex: 1 1 auto;
     min-height: 0;
@@ -1000,8 +1004,10 @@
   }
 
   #measurePanel .tool-body > .btn-row:last-of-type {
+    flex: 0 0 auto;
     flex-shrink: 0;
     margin-top: auto;
+    padding-top: 2px;
   }
 
   .tool-panel.parcel-wide {
@@ -3874,20 +3880,31 @@
         panel.style.maxHeight = maxPanelH + 'px';
       }
 
+      const header = panel.querySelector('.panel-header');
+      const body = panel.querySelector('.tool-body');
+      const footerBtns = body ? body.querySelector('.btn-row:last-of-type') : null;
+      const headerH = header ? header.getBoundingClientRect().height : 32;
+      const footerH = footerBtns ? footerBtns.getBoundingClientRect().height : 30;
+
       if (tableWrap && tableWrap.style.display !== 'none' && isParcelMode()) {
         const rows = Math.max(1, rowCount);
-        const desiredTableH = Math.min(320, Math.max(48, 26 + rows * 22));
-        const header = panel.querySelector('.panel-header');
-        const body = panel.querySelector('.tool-body');
-        const footerBtns = body ? body.querySelector('.btn-row:last-of-type') : null;
-        const headerH = header ? header.getBoundingClientRect().height : 32;
-        const footerH = footerBtns ? footerBtns.getBoundingClientRect().height : 30;
-        const chromeH = headerH + footerH + 135;
-        const budgetH = Math.max(44, (measureManualHeight ? rect.height : maxPanelH) - chromeH);
+        const desiredTableH = Math.min(340, Math.max(48, 26 + rows * 22));
+        const bodyPaddingAndGaps = body ? Math.max(12, body.scrollHeight - tableWrap.clientHeight) : 140;
+        const totalNonTableH = headerH + footerH + bodyPaddingAndGaps;
+        const capByViewport = Math.max(44, maxPanelH - totalNonTableH);
         const targetTableH = measureManualHeight
-          ? Math.max(44, Math.min(maxPanelH - chromeH, rect.height - chromeH))
-          : Math.max(44, Math.min(desiredTableH, budgetH));
+          ? Math.max(44, Math.min(capByViewport, rect.height - headerH - footerH - 18))
+          : Math.max(44, Math.min(desiredTableH, capByViewport));
         tableWrap.style.maxHeight = Math.round(targetTableH) + 'px';
+      }
+
+      // Clamp manual height if viewport shrank so footer buttons never clip
+      if (measureManualHeight) {
+        const curH = panel.getBoundingClientRect().height;
+        if (curH > maxPanelH) {
+          panel.style.height = Math.round(maxPanelH) + 'px';
+          if (measurePanelSize) measurePanelSize.height = Math.round(maxPanelH);
+        }
       }
     }
 
@@ -6251,7 +6268,10 @@
 
     window.addEventListener('load', () => setTimeout(() => map.invalidateSize(), 150));
     setTimeout(() => map.invalidateSize(), 300);
-    window.addEventListener('resize', () => map.invalidateSize());
+    window.addEventListener('resize', () => {
+      map.invalidateSize();
+      if (typeof syncMeasurePanelHeightToData === 'function') syncMeasurePanelHeightToData();
+    });
     window.addEventListener('orientationchange', () => setTimeout(() => map.invalidateSize(), 250));
     document.addEventListener('fullscreenchange', updateFullscreenBtn);
     document.addEventListener('webkitfullscreenchange', updateFullscreenBtn);
