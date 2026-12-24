@@ -2905,14 +2905,27 @@
 
     function detectEnclosingRegionAt(clickLatLng) {
       const proj = makeLocalProjection(clickLatLng);
-      const lotLineSegs = [];
+      const cadastralLineSegs = [];
+      const importedLineSegs = [];
       const allLineSegs = [];
       const polyCandidates = [];
       const pointPins = [];
 
-      const lotNameRegex = /thửa|thua|lô\b|parcel|lot\b|plot\b/i;
+      const cadastralRegex = /địa chính|dia chinh|ranh thửa|thửa đất|thua dat|tờ bản đồ|to ban do|cadastral|parcel|lot\b|plot\b|lô\b/i;
 
-      function visitLayerRecursive(lyr, isLotLayer) {
+      function traceWithFallback(segs, radiusList, tolList) {
+        if (!segs || segs.length < 3) return null;
+        for (let r = 0; r < radiusList.length; r++) {
+          const rad = radiusList[r];
+          for (let t = 0; t < tolList.length; t++) {
+            const face = tracePlanarFaceAtOrigin(segs, rad, tolList[t]);
+            if (face && face.poly && face.poly.length >= 3) return face;
+          }
+        }
+        return null;
+      }
+
+      function visitLayerRecursive(lyr, meta) {
         if (!lyr) return;
         const feat = lyr.feature;
         if (feat && feat.geometry) {
@@ -2921,17 +2934,24 @@
 
           if (g.type === 'LineString') {
             pushCoordLineSegments(g.coordinates, proj, allLineSegs);
-            if (isLotLayer) pushCoordLineSegments(g.coordinates, proj, lotLineSegs);
-            // Nếu LineString tự khép kín (đầu trùng cuối <= 0.5m) thì coi luôn là 1 vùng ứng viên (hữu ích cho file CAD/DXF/KML ranh dự án lớn)
+            if (meta.isImported) pushCoordLineSegments(g.coordinates, proj, importedLineSegs);
+            if (meta.isCadastral) pushCoordLineSegments(g.coordinates, proj, cadastralLineSegs);
             if (Array.isArray(g.coordinates) && g.coordinates.length >= 4) {
               const ringXY = g.coordinates.map(c => proj.toXY(Number(c[0]), Number(c[1])));
               const first = ringXY[0], last = ringXY[ringXY.length - 1];
-              if (Math.hypot(first[0] - last[0], first[1] - last[1]) <= 0.5) {
+              if (Math.hypot(first[0] - last[0], first[1] - last[1]) <= 1.2) {
                 ringXY.pop();
                 if (ringXY.length >= 3 && pointInRingXY(0, 0, ringXY)) {
                   const area = Math.abs(signedArea2XY(ringXY)) / 2;
                   if (area > 1.0) {
-                    polyCandidates.push({ area, poly: ringXY, props, source: 'closed_line' });
+                    polyCandidates.push({
+                      area,
+                      poly: ringXY,
+                      props,
+                      source: 'closed_line',
+                      priority: meta.isCadastral ? 0 : (meta.isImported ? 1 : 2),
+                      layerLabel: `${meta.datasetName} / ${meta.subName}`
+                    });
                   }
                 }
               }
@@ -2939,16 +2959,24 @@
           } else if (g.type === 'MultiLineString' && Array.isArray(g.coordinates)) {
             g.coordinates.forEach(arr => {
               pushCoordLineSegments(arr, proj, allLineSegs);
-              if (isLotLayer) pushCoordLineSegments(arr, proj, lotLineSegs);
+              if (meta.isImported) pushCoordLineSegments(arr, proj, importedLineSegs);
+              if (meta.isCadastral) pushCoordLineSegments(arr, proj, cadastralLineSegs);
               if (Array.isArray(arr) && arr.length >= 4) {
                 const ringXY = arr.map(c => proj.toXY(Number(c[0]), Number(c[1])));
                 const first = ringXY[0], last = ringXY[ringXY.length - 1];
-                if (Math.hypot(first[0] - last[0], first[1] - last[1]) <= 0.5) {
+                if (Math.hypot(first[0] - last[0], first[1] - last[1]) <= 1.2) {
                   ringXY.pop();
                   if (ringXY.length >= 3 && pointInRingXY(0, 0, ringXY)) {
                     const area = Math.abs(signedArea2XY(ringXY)) / 2;
                     if (area > 1.0) {
-                      polyCandidates.push({ area, poly: ringXY, props, source: 'closed_line' });
+                      polyCandidates.push({
+                        area,
+                        poly: ringXY,
+                        props,
+                        source: 'closed_line',
+                        priority: meta.isCadastral ? 0 : (meta.isImported ? 1 : 2),
+                        layerLabel: `${meta.datasetName} / ${meta.subName}`
+                      });
                     }
                   }
                 }
@@ -2973,7 +3001,14 @@
               if (inHole) return;
               const area = Math.abs(signedArea2XY(outerXY)) / 2;
               if (area > 1.0) {
-                polyCandidates.push({ area, poly: outerXY, props, source: 'polygon' });
+                polyCandidates.push({
+                  area,
+                  poly: outerXY,
+                  props,
+                  source: 'polygon',
+                  priority: meta.isCadastral ? 0 : (meta.isImported ? 1 : 2),
+                  layerLabel: `${meta.datasetName} / ${meta.subName}`
+                });
               }
             });
           } else if (g.type === 'Point' && Array.isArray(g.coordinates) && g.coordinates.length >= 2) {
@@ -2985,38 +3020,57 @@
           return;
         }
         if (lyr.eachLayer) {
-          lyr.eachLayer(child => visitLayerRecursive(child, isLotLayer));
+          lyr.eachLayer(child => visitLayerRecursive(child, meta));
         }
       }
 
       mapDatasets.forEach(ds => {
         if (!ds.visible) return;
+        const dsName = ds.name || 'Bản đồ';
+        const dsIsCadastral = cadastralRegex.test(dsName);
         ds.subLayers.forEach(sub => {
           if (!sub.visible || sub.type === 'image' || !sub.layer) return;
-          const isLotLayer = lotNameRegex.test(sub.name || '') || !ds.isBase;
-          visitLayerRecursive(sub.layer, isLotLayer);
+          const subName = sub.name || '';
+          const isCadastral = dsIsCadastral || cadastralRegex.test(subName);
+          visitLayerRecursive(sub.layer, {
+            isImported: !ds.isBase,
+            isCadastral,
+            datasetName: dsName,
+            subName
+          });
         });
       });
 
       let bestFace = null;
-      if (lotLineSegs.length >= 3) {
-        bestFace = tracePlanarFaceAtOrigin(lotLineSegs, 140, 0.25);
-        if (!bestFace) bestFace = tracePlanarFaceAtOrigin(lotLineSegs, 350, 0.55);
-      }
+      let faceLabel = '';
 
+      if (cadastralLineSegs.length >= 3) {
+        bestFace = traceWithFallback(cadastralLineSegs, [140, 350], [0.25, 0.65, 1.35]);
+        if (bestFace) faceLabel = 'Lớp địa chính';
+      }
+      if (!bestFace && importedLineSegs.length >= 3) {
+        bestFace = traceWithFallback(importedLineSegs, [160, 420], [0.30, 0.85, 1.80]);
+        if (bestFace) faceLabel = 'File import';
+      }
       if (!bestFace && allLineSegs.length >= 3) {
-        bestFace = tracePlanarFaceAtOrigin(allLineSegs, 160, 0.30);
-        if (!bestFace) bestFace = tracePlanarFaceAtOrigin(allLineSegs, 550, 0.80);
+        bestFace = traceWithFallback(allLineSegs, [180, 550], [0.35, 1.00, 2.20]);
+        if (bestFace) faceLabel = 'Bản đồ nền';
       }
 
-      polyCandidates.sort((a, b) => a.area - b.area);
+      polyCandidates.sort((a, b) => (a.priority - b.priority) || (a.area - b.area));
       const bestPoly = polyCandidates.length > 0 ? polyCandidates[0] : null;
 
       let chosen = null;
       if (bestFace && bestPoly) {
-        chosen = bestFace.area <= bestPoly.area ? { ...bestFace, source: 'lines', props: null } : bestPoly;
+        if (bestPoly.priority === 0 && bestPoly.area <= bestFace.area * 1.15) {
+          chosen = bestPoly;
+        } else if (bestFace.area <= bestPoly.area * 1.15) {
+          chosen = { ...bestFace, source: 'lines', props: null, layerLabel: faceLabel };
+        } else {
+          chosen = bestPoly;
+        }
       } else if (bestFace) {
-        chosen = { ...bestFace, source: 'lines', props: null };
+        chosen = { ...bestFace, source: 'lines', props: null, layerLabel: faceLabel };
       } else if (bestPoly) {
         chosen = bestPoly;
       }
@@ -3040,6 +3094,7 @@
       return {
         latlngs,
         source: chosen.source,
+        layerLabel: chosen.layerLabel || faceLabel || '',
         polyProps: chosen.props,
         insidePins
       };
@@ -3078,7 +3133,8 @@
       measurePoints = detected.latlngs;
       matchedParcelInfoHtml = buildMatchedInfoHtml(detected);
       if (hintEl) {
-        hintEl.textContent = `✓ Đã nhận diện thửa (${measurePoints.length} đỉnh). Kích thửa khác để đổi, hoặc kéo đỉnh để chỉnh.`;
+        const srcTag = detected.layerLabel ? ` [${detected.layerLabel}]` : '';
+        hintEl.textContent = `✓ Đã nhận diện thửa${srcTag} (${measurePoints.length} đỉnh). Kích thửa khác để đổi, hoặc kéo đỉnh để chỉnh.`;
       }
       renderMeasure();
     }
