@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: Arial, Helvetica, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #111111;
+  }
+
+  .wrapper {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+  }
+
+  #mapFrame {
+    width: 100%;
+    height: 100%;
+    border: none;
+    display: block;
+  }
+
+  /* Nút GPS nổi khớp đúng vị trí nút số 2 (#gpsBtn) trong Mapbaocao.html */
+  .gps-float-btn {
+    position: absolute;
+    top: calc(58px + env(safe-area-inset-top));
+    right: calc(10px + env(safe-area-inset-right));
+    z-index: 9999;
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+    background: #1a73e8;
+    color: #ffffff;
+    text-decoration: none;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    line-height: 1;
+    user-select: none;
+    transition: background 0.15s, transform 0.1s;
+  }
+
+  .gps-float-btn:hover {
+    background: #1557b0;
+  }
+
+  .gps-float-btn:active {
+    transform: scale(0.94);
+  }
+
+  .gps-float-btn span.lbl {
+    font-size: 9px;
+    font-weight: bold;
+    margin-top: 2px;
+    color: #ffffff;
+  }
+
+  @media (max-width: 480px) {
+    .gps-float-btn {
+      top: calc(54px + env(safe-area-inset-top));
+      right: calc(10px + env(safe-area-inset-right));
+      width: 38px;
+      height: 38px;
+      font-size: 15px;
+    }
+  }
+</style>
+</head>
+<body>
+  <div class="wrapper">
+    <a
+      class="gps-float-btn"
+      id="gpsLaunchLink"
+      href="#"
+      target="_blank"
+      rel="noopener noreferrer"
+      title="Mở Bản Đồ Thực Địa Map báo cáo (Có GPS)"
+    >
+      <span>📡</span>
+      <span class="lbl">GPS</span>
+    </a>
+
+    <iframe
+      id="mapFrame"
+      src=""
+      allow="geolocation *; fullscreen *"
+      allowfullscreen
+      loading="eager"
+      referrerpolicy="no-referrer-when-downgrade"
+    ></iframe>
+  </div>
+
+  <script>
+    // =========================================================
+    // CẤU HÌNH KHỚP ĐÚNG THƯ MỤC "Mapbaocao" TRÊN GITHUB
+    // =========================================================
+    const GITHUB_BASE_URL = "https://bqlphuonganphu.github.io/bando-gialai/Mapbaocao/";
+    const FILE_NAME       = "Mapbaocao.html";
+    const SECRET_KEY      = "GL2026";
+
+    const cleanBase = GITHUB_BASE_URL.trim().replace(/\/+$/, "") + "/";
+    const safeFile  = FILE_NAME.trim().replace(/^\/+/, "");
+    let encodedPath = cleanBase + safeFile;
+    try {
+      encodedPath = encodeURI(decodeURI(encodedPath));
+    } catch (e) {
+      encodedPath = encodeURI(encodedPath);
+    }
+
+    const FINAL_URL = encodedPath + "?key=" + encodeURIComponent(SECRET_KEY);
+
+    document.getElementById("mapFrame").src = FINAL_URL;
+    document.getElementById("gpsLaunchLink").href = FINAL_URL;
+  </script>
+</body>
+</html>
