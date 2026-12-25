@@ -805,10 +805,13 @@
     background: #f8f9fa;
     color: #202124;
     border-radius: 4px;
-    font-size: 9.5px;
+    font-size: 9px;
     font-family: Consolas, Monaco, monospace;
-    padding: 0 2px;
-    height: 17px;
+    padding: 0 1px 0 2px;
+    width: 30px;
+    min-width: 28px;
+    height: 16px;
+    line-height: 1;
     cursor: pointer;
     outline: none;
   }
@@ -5757,7 +5760,7 @@
                     const safeSub = escapeHtml(sub.name);
                     const curWeight = Number(sub.customWeight ?? sub.strokeWeight ?? 2);
                     const weightOpts = [1, 1.5, 2, 3, 4, 5, 6, 8].map(wv =>
-                      `<option value="${wv}" ${Math.abs(curWeight - wv) < 0.05 ? 'selected' : ''}>${wv}px</option>`
+                      `<option value="${wv}" ${Math.abs(curWeight - wv) < 0.05 ? 'selected' : ''}>${wv}×</option>`
                     ).join('');
                     const pickerHtml = sub.type === 'image'
                       ? `<span class="color-dot" style="background:${escapeHtml(sub.color)}" title="Lớp ảnh nền (không đổi màu vector)"></span>`
@@ -5813,7 +5816,7 @@
                     const safeSub = escapeHtml(sub.name);
                     const curWeight = Number(sub.customWeight ?? sub.strokeWeight ?? 2);
                     const weightOpts = [1, 1.5, 2, 3, 4, 5, 6, 8].map(wv =>
-                      `<option value="${wv}" ${Math.abs(curWeight - wv) < 0.05 ? 'selected' : ''}>${wv}px</option>`
+                      `<option value="${wv}" ${Math.abs(curWeight - wv) < 0.05 ? 'selected' : ''}>${wv}×</option>`
                     ).join('');
                     const pickerHtml = sub.type === 'image'
                       ? `<span class="color-dot" style="background:${escapeHtml(sub.color)}" title="Lớp ảnh nền (không đổi màu vector)"></span>`
