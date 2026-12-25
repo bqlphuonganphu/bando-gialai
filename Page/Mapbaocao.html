@@ -6255,23 +6255,30 @@
       }
    
 
+    }
+
     function applySubLayerWeight(sub, weightVal, isCustom = true) {
       if (!sub || sub.type === 'image') return;
       const w = Math.max(0.5, Math.min(12, Number(weightVal) || 2));
       sub.strokeWeight = w;
       if (isCustom) sub.customWeight = w;
 
-      if (sub.layer && sub.layer.eachLayer) {
-        sub.layer.eachLayer(lyr => {
-          if (lyr instanceof L.CircleMarker && typeof lyr.setRadius === 'function') {
-            lyr.setStyle({ weight: Math.max(1, Math.min(4, w * 0.6)) });
-          } else if (typeof lyr.setStyle === 'function') {
-            const props = (lyr.feature && lyr.feature.properties) || {};
-            if (props._noOutline) return;
-            lyr.setStyle({ weight: w });
-          }
-        });
+      function applyToLayerRec(lyr) {
+        if (!lyr) return;
+        if (typeof lyr.eachLayer === 'function' && !(lyr instanceof L.Polygon) && !(lyr instanceof L.Polyline)) {
+          lyr.eachLayer(applyToLayerRec);
+          return;
+        }
+        if (lyr instanceof L.CircleMarker && typeof lyr.setStyle === 'function') {
+          lyr.setStyle({ weight: Math.max(1, Math.min(4, w * 0.6)) });
+        } else if (typeof lyr.setStyle === 'function') {
+          const props = (lyr.feature && lyr.feature.properties) || {};
+          if (props._noOutline) return;
+          lyr.setStyle({ weight: w });
+        }
       }
+
+      if (sub.layer) applyToLayerRec(sub.layer);
     }
 
     function updateSubLayerWeight(dsId, subId, newWeight, shouldSave = true) {
@@ -6285,7 +6292,6 @@
         saveAppStateDebounced(150);
       }
     }
- }
 
     function applyDatasetOpacity(ds, opFloat) {
       ds.subLayers.forEach(sub => {
