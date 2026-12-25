@@ -4352,27 +4352,42 @@
       }
     }
 
+    function normalizeSubLayerKey(name) {
+      return String(name || '').trim().toLowerCase().replace(/\s*\(\d+\)\s*$/, '');
+    }
+
     function saveDatasetConfig(ds) {
       if (!ds || isRestoringState) return;
       const configs = loadAllFileConfigs();
-      const subMap = {};
-      ds.subLayers.forEach(sub => {
-        subMap[sub.name] = !!sub.visible;
-      });
-      const subColors = {};
-      const subWeights = {};
-      ds.subLayers.forEach(sub => {
+      const key = getDatasetConfigKey(ds);
+      const prev = configs[key] || {};
+      const subMap = Object.assign({}, prev.subLayers || {});
+      const subNormMap = Object.assign({}, prev.subLayersNorm || {});
+      const subIdxMap = Object.assign({}, prev.subLayersIdx || {});
+      const subColors = Object.assign({}, prev.subColors || {});
+      const subWeights = Object.assign({}, prev.subWeights || {});
+
+      ds.subLayers.forEach((sub, idx) => {
+        const vis = !!sub.visible;
+        subMap[sub.name] = vis;
+        subNormMap[normalizeSubLayerKey(sub.name)] = vis;
+        subIdxMap[String(idx)] = vis;
         if (sub.customColor) subColors[sub.name] = sub.customColor;
         if (typeof sub.customWeight === "number") subWeights[sub.name] = sub.customWeight;
       });
+
       const subOrder = ds.subLayers.map(sub => sub.name);
-      configs[getDatasetConfigKey(ds)] = {
+      configs[key] = {
         opacity: ds.opacity ?? 70,
         collapsed: !!ds.collapsed,
+        visible: ds.subLayers.some(s => !!s.visible),
         subLayers: subMap,
+        subLayersNorm: subNormMap,
+        subLayersIdx: subIdxMap,
         subColors: subColors,
         subWeights: subWeights,
-        subOrder: subOrder
+        subOrder: subOrder,
+        updatedAt: Date.now()
       };
       saveAllFileConfigs(configs);
     }
@@ -4389,10 +4404,22 @@
       if (typeof saved.collapsed === "boolean") {
         ds.collapsed = saved.collapsed;
       }
-      if (saved.subLayers && typeof saved.subLayers === "object") {
-        ds.subLayers.forEach(sub => {
-          if (typeof saved.subLayers[sub.name] === "boolean") {
-            sub.visible = saved.subLayers[sub.name];
+      if ((saved.subLayers && typeof saved.subLayers === "object") || saved.subLayersNorm || saved.subLayersIdx) {
+        const mapExact = saved.subLayers || {};
+        const mapNorm = saved.subLayersNorm || {};
+        const mapIdx = saved.subLayersIdx || {};
+        ds.subLayers.forEach((sub, idx) => {
+          const normKey = normalizeSubLayerKey(sub.name);
+          let resolvedVis = null;
+          if (typeof mapExact[sub.name] === "boolean") {
+            resolvedVis = mapExact[sub.name];
+          } else if (typeof mapNorm[normKey] === "boolean") {
+            resolvedVis = mapNorm[normKey];
+          } else if (typeof mapIdx[String(idx)] === "boolean") {
+            resolvedVis = mapIdx[String(idx)];
+          }
+          if (typeof resolvedVis === "boolean") {
+            sub.visible = resolvedVis;
             if (sub.visible) {
               if (!map.hasLayer(sub.layer)) sub.layer.addTo(map);
             } else {
@@ -5569,18 +5596,22 @@
             }
           }
 
-          // Hiển thị ngay sau khi đọc xong mà không cần kích lần 2
+          // Hiển thị ngay sau khi đọc xong mà không cần kích lần 2 (giữ nguyên trạng thái tắt/mở lớp con đã lưu khi khôi phục)
           if (preset.datasetId) {
             preset.loaded = true;
-            preset.visible = true;
             const dsObj = mapDatasets.find(d => d.id === preset.datasetId);
             if (dsObj) {
-              dsObj.visible = true;
-              dsObj.subLayers.forEach(sub => {
-                sub.visible = true;
-                if (!map.hasLayer(sub.layer)) sub.layer.addTo(map);
-              });
+              if (!silentRestore) {
+                dsObj.visible = true;
+                dsObj.subLayers.forEach(sub => {
+                  sub.visible = true;
+                  if (!map.hasLayer(sub.layer)) sub.layer.addTo(map);
+                });
+              }
+              preset.visible = dsObj.subLayers.some(s => s.visible);
               syncDatasetZOrder(dsObj);
+            } else {
+              preset.visible = true;
             }
             saveActivePresets();
             renderLayerPanel();
@@ -5899,6 +5930,35 @@
               }
             });
           }
+        } catch (err) {}
+      }
+      if (e.key === STORAGE_KEY_CONFIGS && e.newValue) {
+        try {
+          const configs = JSON.parse(e.newValue || '{}');
+          mapDatasets.forEach(ds => {
+            const saved = configs[getDatasetConfigKey(ds)];
+            if (!saved) return;
+            const mapExact = saved.subLayers || {};
+            const mapNorm = saved.subLayersNorm || {};
+            ds.subLayers.forEach(sub => {
+              const nk = normalizeSubLayerKey(sub.name);
+              const vis = (typeof mapExact[sub.name] === 'boolean') ? mapExact[sub.name] : mapNorm[nk];
+              if (typeof vis === 'boolean' && sub.visible !== vis) {
+                sub.visible = vis;
+                if (vis) {
+                  if (!map.hasLayer(sub.layer)) sub.layer.addTo(map);
+                } else {
+                  if (map.hasLayer(sub.layer)) map.removeLayer(sub.layer);
+                }
+              }
+            });
+            ds.visible = ds.subLayers.some(s => s.visible);
+            if (ds.presetId) {
+              const p = PRESET_KMZ_MAPS.find(item => item.id === ds.presetId);
+              if (p) p.visible = ds.visible;
+            }
+          });
+          renderLayerPanel();
         } catch (err) {}
       }
     });
