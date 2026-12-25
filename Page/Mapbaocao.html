@@ -793,6 +793,34 @@
     border-color: #1a73e8;
   }
 
+  .sublayer-weight-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex: 0 0 auto;
+  }
+
+  .sublayer-weight-select {
+    border: 1px solid #dadce0;
+    background: #f8f9fa;
+    color: #202124;
+    border-radius: 4px;
+    font-size: 9.5px;
+    font-family: Consolas, Monaco, monospace;
+    padding: 0 2px;
+    height: 17px;
+    cursor: pointer;
+    outline: none;
+  }
+
+  .sublayer-weight-select:hover,
+  .sublayer-weight-select:focus {
+    border-color: #1a73e8;
+    background: #e8f0fe;
+    color: #1a73e8;
+  }
+
+
   input[type="checkbox"] {
     width: 13px;
     height: 13px;
@@ -1755,8 +1783,8 @@
         url: "https://www.google.com/maps/d/u/0/embed?ehbc=2E312F&gidzl=cYot1OlLK7IRChC7YifMTPerjW2Hn05srMxYKSAU0NBMPUK2nyzJTOCqu0N4obToqcVWKs4boT95Zj5LSG&ll=13.987882589862368%2C108.02103823959688&mid=1sofhWTUuncFgzLmI38KFiH6gssopN8zO&z=12",
         active: false,
         opacity: 100
-      },
-      ];
+      }
+    ];
 
     const PANEL_SIZE_KEY      = "vn2000_layer_panel_size_mapbaocao_page";
     const STORAGE_KEY_CONFIGS = "vn2000_file_configs_mapbaocao_page";
@@ -1856,7 +1884,7 @@
       },
       {
         id: "data_9",
-        name: "9. Qũy đất 5%_AnPhu",
+        name: "9. Quỹ đất 5%_AnPhu",
         format: "kmz",
         url: "../Data/11.Quydat_NNCI_AnPhu.kmz",
         defaultVisible: false,
@@ -1864,9 +1892,9 @@
         visible: false,
         datasetId: null
       },
-    {
+      {
         id: "data_10",
-        name: "11. Qũy đất 5%_Pleiku 2016",
+        name: "10. Quỹ đất 5%_Pleiku 2016",
         format: "kmz",
         url: "../Data/BandocongPleiku.kmz",
         defaultVisible: false,
@@ -1876,7 +1904,7 @@
       },
       {
         id: "data_11",
-        name: "12. RG xã phường tỉnh Gia Lai",
+        name: "11. RG xã phường tỉnh Gia Lai",
         format: "kml",
         url: "../Data/16.Ranh gioi cac xa phuong tinh Gia Lai.kml",
         defaultVisible: false,
@@ -4329,8 +4357,10 @@
         subMap[sub.name] = !!sub.visible;
       });
       const subColors = {};
+      const subWeights = {};
       ds.subLayers.forEach(sub => {
         if (sub.customColor) subColors[sub.name] = sub.customColor;
+        if (typeof sub.customWeight === "number") subWeights[sub.name] = sub.customWeight;
       });
       const subOrder = ds.subLayers.map(sub => sub.name);
       configs[getDatasetConfigKey(ds)] = {
@@ -4338,6 +4368,7 @@
         collapsed: !!ds.collapsed,
         subLayers: subMap,
         subColors: subColors,
+        subWeights: subWeights,
         subOrder: subOrder
       };
       saveAllFileConfigs(configs);
@@ -4377,6 +4408,14 @@
           const col = saved.subColors[sub.name];
           if (typeof col === "string" && /^#[0-9a-fA-F]{6}$/.test(col)) {
             applySubLayerColor(sub, col, true);
+          }
+        });
+      }
+      if (saved.subWeights && typeof saved.subWeights === "object") {
+        ds.subLayers.forEach(sub => {
+          const w = Number(saved.subWeights[sub.name]);
+          if (isFinite(w) && w > 0) {
+            applySubLayerWeight(sub, w, true);
           }
         });
       }
@@ -5531,7 +5570,17 @@
           if (preset.datasetId) {
             preset.loaded = true;
             preset.visible = true;
-            toggleDataset(preset.datasetId, true);
+            const dsObj = mapDatasets.find(d => d.id === preset.datasetId);
+            if (dsObj) {
+              dsObj.visible = true;
+              dsObj.subLayers.forEach(sub => {
+                sub.visible = true;
+                if (!map.hasLayer(sub.layer)) sub.layer.addTo(map);
+              });
+              syncDatasetZOrder(dsObj);
+            }
+            saveActivePresets();
+            renderLayerPanel();
             if (!silentRestore) zoomToDataset(preset.datasetId);
           }
         } catch (err) {
@@ -5706,9 +5755,16 @@
                 <div class="sublayers-list ${ds.collapsed ? 'collapsed' : ''}">
                   ${ds.subLayers.map((sub, subIdx) => {
                     const safeSub = escapeHtml(sub.name);
+                    const curWeight = Number(sub.customWeight ?? sub.strokeWeight ?? 2);
+                    const weightOpts = [1, 1.5, 2, 3, 4, 5, 6, 8].map(wv =>
+                      `<option value="${wv}" ${Math.abs(curWeight - wv) < 0.05 ? 'selected' : ''}>${wv}px</option>`
+                    ).join('');
                     const pickerHtml = sub.type === 'image'
                       ? `<span class="color-dot" style="background:${escapeHtml(sub.color)}" title="Lớp ảnh nền (không đổi màu vector)"></span>`
-                      : `<input type="color" class="sublayer-color-picker" value="${normalizeHexColor(sub.color)}" title="Bấm để đổi màu lớp này" onclick="event.stopPropagation()" oninput="updateSubLayerColor('${ds.id}', '${sub.id}', this.value, false)" onchange="updateSubLayerColor('${ds.id}', '${sub.id}', this.value, true)">`;
+                      : `<span class="sublayer-weight-wrap" onclick="event.stopPropagation()">
+                          <input type="color" class="sublayer-color-picker" value="${normalizeHexColor(sub.color)}" title="Bấm để đổi màu lớp này" oninput="updateSubLayerColor('${ds.id}', '${sub.id}', this.value, false)" onchange="updateSubLayerColor('${ds.id}', '${sub.id}', this.value, true)">
+                          <select class="sublayer-weight-select" title="Độ dày / lực nét (px)" onchange="updateSubLayerWeight('${ds.id}', '${sub.id}', this.value, true)">${weightOpts}</select>
+                        </span>`;
                     return `
                       <div class="sublayer-item">
                         <input type="checkbox" id="chk_${sub.id}" ${sub.visible ? 'checked' : ''} onchange="toggleSubLayer('${ds.id}', '${sub.id}', this.checked)">
@@ -5755,9 +5811,16 @@
                 <div class="sublayers-list ${ds.collapsed ? 'collapsed' : ''}">
                   ${ds.subLayers.map((sub, subIdx) => {
                     const safeSub = escapeHtml(sub.name);
+                    const curWeight = Number(sub.customWeight ?? sub.strokeWeight ?? 2);
+                    const weightOpts = [1, 1.5, 2, 3, 4, 5, 6, 8].map(wv =>
+                      `<option value="${wv}" ${Math.abs(curWeight - wv) < 0.05 ? 'selected' : ''}>${wv}px</option>`
+                    ).join('');
                     const pickerHtml = sub.type === 'image'
                       ? `<span class="color-dot" style="background:${escapeHtml(sub.color)}" title="Lớp ảnh nền (không đổi màu vector)"></span>`
-                      : `<input type="color" class="sublayer-color-picker" value="${normalizeHexColor(sub.color)}" title="Bấm để đổi màu lớp này" onclick="event.stopPropagation()" oninput="updateSubLayerColor('${ds.id}', '${sub.id}', this.value, false)" onchange="updateSubLayerColor('${ds.id}', '${sub.id}', this.value, true)">`;
+                      : `<span class="sublayer-weight-wrap" onclick="event.stopPropagation()">
+                          <input type="color" class="sublayer-color-picker" value="${normalizeHexColor(sub.color)}" title="Bấm để đổi màu lớp này" oninput="updateSubLayerColor('${ds.id}', '${sub.id}', this.value, false)" onchange="updateSubLayerColor('${ds.id}', '${sub.id}', this.value, true)">
+                          <select class="sublayer-weight-select" title="Độ dày / lực nét (px)" onchange="updateSubLayerWeight('${ds.id}', '${sub.id}', this.value, true)">${weightOpts}</select>
+                        </span>`;
                     return `
                       <div class="sublayer-item">
                         <input type="checkbox" id="chk_${sub.id}" ${sub.visible ? 'checked' : ''} onchange="toggleSubLayer('${ds.id}', '${sub.id}', this.checked)">
@@ -5818,6 +5881,25 @@
       map.on('moveend', () => saveAppStateDebounced(300));
       window.addEventListener('pagehide', () => saveAppState(false));
       window.addEventListener('beforeunload', () => saveAppState(false));
+
+    // Đồng bộ trạng thái tắt/mở lớp giữa các tab/cửa sổ & lưu tức thì khi ẩn/đóng ứng dụng
+    window.addEventListener('storage', (e) => {
+      if (isRestoringState) return;
+      if (e.key === STORAGE_KEY_PRESETS) {
+        try {
+          const activeIds = JSON.parse(e.newValue || '[]');
+          if (Array.isArray(activeIds)) {
+            PRESET_KMZ_MAPS.forEach(p => {
+              const shouldBeOn = activeIds.includes(p.id);
+              if (p.visible !== shouldBeOn) {
+                togglePresetKmz(p.id, shouldBeOn, true, false);
+              }
+            });
+          }
+        } catch (err) {}
+      }
+    });
+
     })();
 
     (async function restoreAllStateOnLoad() {
@@ -5904,10 +5986,11 @@
         } else if (rawPresets !== null) {
           const activeIds = JSON.parse(rawPresets || '[]');
           if (Array.isArray(activeIds)) {
-            for (const pid of activeIds) {
-              if (PRESET_KMZ_MAPS.some(p => p.id === pid)) {
-                await togglePresetKmz(pid, true, true, false);
-              }
+            const validIds = activeIds.filter(pid => PRESET_KMZ_MAPS.some(p => p.id === pid));
+            const concurrency = 3;
+            for (let i = 0; i < validIds.length; i += concurrency) {
+              const batch = validIds.slice(i, i + concurrency);
+              await Promise.all(batch.map(pid => togglePresetKmz(pid, true, true, false)));
             }
           }
         }
@@ -5976,6 +6059,7 @@
         if (checked) {
           if (!map.hasLayer(sub.layer)) sub.layer.addTo(map);
           if (sub.customColor) applySubLayerColor(sub, sub.customColor, true);
+          if (typeof sub.customWeight === 'number') applySubLayerWeight(sub, sub.customWeight, true);
         } else {
           if (map.hasLayer(sub.layer)) map.removeLayer(sub.layer);
         }
@@ -5998,6 +6082,7 @@
       if (checked) {
         if (!map.hasLayer(sub.layer)) sub.layer.addTo(map);
         if (sub.customColor) applySubLayerColor(sub, sub.customColor, true);
+          if (typeof sub.customWeight === 'number') applySubLayerWeight(sub, sub.customWeight, true);
       } else {
         if (map.hasLayer(sub.layer)) map.removeLayer(sub.layer);
       }
@@ -6165,7 +6250,39 @@
         saveDatasetConfig(ds);
         saveAppStateDebounced(150);
       }
+   
+
+    function applySubLayerWeight(sub, weightVal, isCustom = true) {
+      if (!sub || sub.type === 'image') return;
+      const w = Math.max(0.5, Math.min(12, Number(weightVal) || 2));
+      sub.strokeWeight = w;
+      if (isCustom) sub.customWeight = w;
+
+      if (sub.layer && sub.layer.eachLayer) {
+        sub.layer.eachLayer(lyr => {
+          if (lyr instanceof L.CircleMarker && typeof lyr.setRadius === 'function') {
+            lyr.setStyle({ weight: Math.max(1, Math.min(4, w * 0.6)) });
+          } else if (typeof lyr.setStyle === 'function') {
+            const props = (lyr.feature && lyr.feature.properties) || {};
+            if (props._noOutline) return;
+            lyr.setStyle({ weight: w });
+          }
+        });
+      }
     }
+
+    function updateSubLayerWeight(dsId, subId, newWeight, shouldSave = true) {
+      const ds = mapDatasets.find(d => d.id === dsId);
+      if (!ds) return;
+      const sub = ds.subLayers.find(s => s.id === subId);
+      if (!sub) return;
+      applySubLayerWeight(sub, newWeight, true);
+      if (shouldSave) {
+        saveDatasetConfig(ds);
+        saveAppStateDebounced(150);
+      }
+    }
+ }
 
     function applyDatasetOpacity(ds, opFloat) {
       ds.subLayers.forEach(sub => {
@@ -6184,10 +6301,15 @@
               const baseStrokeOp = (typeof props['stroke-opacity'] === 'number') ? props['stroke-opacity'] : 1;
               const hasFillOp = (typeof props['fill-opacity'] === 'number');
               const baseFillOp = hasFillOp ? Math.min(0.75, props['fill-opacity'] * 1.4) : 0.35;
-              lyr.setStyle({
+              const stylePatch = {
                 opacity: opFloat * baseStrokeOp,
                 fillOpacity: opFloat * baseFillOp
-              });
+              };
+              if (typeof sub.customWeight === 'number') {
+                const propsNoOut = (lyr.feature && lyr.feature.properties && lyr.feature.properties._noOutline);
+                if (!propsNoOut) stylePatch.weight = sub.customWeight;
+              }
+              lyr.setStyle(stylePatch);
             }
           });
         }
