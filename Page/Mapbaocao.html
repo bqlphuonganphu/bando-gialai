@@ -1578,6 +1578,7 @@
             <button type="button" class="action-btn" style="white-space:nowrap;" onclick="copyParcelReport()" title="Sao chép diện tích (m²), chu vi (m), đỉnh X/Y và cạnh (m)">📋 Copy</button>
             <button type="button" class="action-btn" style="white-space:nowrap;" onclick="toggleParcelPasteBox()" title="Dán danh sách tọa độ X, Y VN-2000 từ Excel/Sổ đỏ">📥 Dán X,Y</button>
             <button type="button" class="action-btn" style="flex:0 0 38px;" onclick="zoomToParcel()" title="Phóng tới toàn bộ thửa đất">🎯</button>
+            <button type="button" class="action-btn" style="white-space:nowrap;" onclick="exportTrichLucModal()" title="Xuất trích lục thu hồi đất theo mẫu">📄 Trích lục</button>
           </div>
           <div class="parcel-copy-ok" id="parcelCopyOk">✓ Đã sao chép bảng tọa độ & cạnh (m)!</div>
 
@@ -3741,6 +3742,49 @@
         ta.select();
         try { document.execCommand('copy'); showCopied(); } catch (e) { alert(text); }
         document.body.removeChild(ta);
+      }
+    }
+
+    function exportTrichLucModal() {
+      if (!Array.isArray(measurePoints) || measurePoints.length < 3) {
+        alert("Vui lòng kích chọn hoặc vẽ 1 thửa đất (tối thiểu 3 đỉnh) trước khi xuất phiếu trích lục.");
+        return;
+      }
+
+      const m = computeParcelMetrics(measurePoints);
+      const soThua = (prompt("Số hiệu thửa đất (VD: 71):", "71") ?? "").trim();
+      const toBanDo = (prompt("Tờ bản đồ địa chính số:", "64") ?? "").trim();
+      const diaChi = (prompt("Địa chỉ thửa đất:", "Làng Mơ Nú, phường An Phú, tỉnh Gia Lai") ?? "").trim();
+      const mucDich = (prompt("Mục đích sử dụng đất (VD: LUC):", "LUC") ?? "").trim();
+      const chuSuDung = (prompt("Tên người sử dụng đất:", "") ?? "").trim();
+      const dtThuHoi = (prompt("Tổng diện tích đất thu hồi (m²):", m.areaM2.toFixed(1).replace(".", ",")) ?? "").trim();
+
+      const payload = {
+        type: "TRICH_LUC_PARCEL",
+        soThua,
+        toBanDo,
+        diaChi,
+        mucDich,
+        chuSuDung,
+        dtThuHoi,
+        areaM2: m.areaM2,
+        perimeterM: m.perimeterM,
+        vnPts: m.vnPts,
+        savedAt: Date.now()
+      };
+
+      try {
+        localStorage.setItem("vn2000_trich_luc_parcel_v1", JSON.stringify(payload));
+      } catch (e) {}
+
+      const targetUrl = "./Trichlucthuadat.html";
+      const tlWin = window.open(targetUrl, "TrichLucThuadatWin");
+      if (tlWin) {
+        setTimeout(() => {
+          try { tlWin.postMessage(payload, "*"); } catch (e) {}
+        }, 500);
+      } else {
+        window.location.href = targetUrl;
       }
     }
 
