@@ -135,8 +135,8 @@
     margin: 0 auto;
     padding: 10mm 12mm;
     box-shadow: 0 4px 18px rgba(0,0,0,0.12);
-    font-size: 13px;
-    line-height: 1.38;
+    font-size: 14.5px;
+    line-height: 1.48;
     display: flex;
     flex-direction: column;
   }
@@ -153,7 +153,7 @@
     font-weight: bold;
   }
   .sheet-title-box .main-title {
-    font-size: 24px;
+    font-size: 26px;
     letter-spacing: 0.4px;
     text-transform: uppercase;
   }
@@ -164,41 +164,45 @@
   .project-line {
     text-align: center;
     font-weight: bold;
-    font-size: 11px;
-    margin: 4px 0 6px;
+    font-size: 13px;
+    margin: 7px 0 10px;
   }
   .meta-bar {
     display: flex;
-    justify-content: space-between;
+    justify-content: center;
+    text-align: center;
     font-weight: bold;
-    border-top: 1px solid var(--border);
-    border-bottom: 1px solid var(--border);
-    padding: 3px 6px;
-    margin-bottom: 6px;
-    font-size: 11px;
+    border: none;
+    padding: 4px 8px;
+    margin-bottom: 10px;
+    font-size: 13px;
   }
   .info-table {
     width: 100%;
     border-collapse: collapse;
-    margin-bottom: 7px;
+    margin-bottom: 14px;
   }
   .info-table td {
     border: 1px solid var(--border);
-    padding: 3.5px 6px;
+    padding: 6px 8px;
     vertical-align: top;
   }
   .info-table tr:nth-child(odd) td { background: #fcfcfd; }
   .body-grid {
     display: grid;
     grid-template-columns: 1.25fr 0.95fr;
-    gap: 8px;
-    align-items: start;
+    gap: 6px;
+    align-items: stretch;
+    flex: 1 1 auto;
+    min-height: 360px;
   }
   .box-panel {
     border: 1px solid var(--border);
-    padding: 5px;
+    padding: 4px;
     display: flex;
     flex-direction: column;
+    height: 100%;
+    min-height: 350px;
   }
   .box-title {
     font-weight: bold;
@@ -208,17 +212,22 @@
   }
   #diagramSvg {
     width: 100%;
-    min-height: 300px;
-    height: auto;
-    aspect-ratio: 4 / 3;
+    flex: 1 1 auto;
+    min-height: 230px;
+    height: 100%;
     border: 1px solid #999;
     background: #fff;
   }
   .coord-table {
     width: 100%;
+    height: 100%;
     border-collapse: collapse;
     font-size: 11.5px;
     font-family: Consolas, Monaco, monospace;
+  }
+  .coord-table tbody tr.blank-row td {
+    height: 24px;
+    color: transparent;
   }
   .coord-table th, .coord-table td {
     border: 1px solid var(--border);
@@ -232,19 +241,23 @@
   .note-box {
     border: 1px solid var(--border);
     border-top: none;
-    padding: 5px 7px;
-    font-size: 11px;
+    padding: 6px 8px;
+    font-size: 11.5px;
+    margin-top: auto;
+    background: #fff;
   }
   .signs-grid {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 6px;
-    margin-top: 12px;
+    margin-top: 16px;
     text-align: center;
-    font-size: 12px;
+    font-size: 13.5px;
   }
   .signs-grid .role { font-weight: bold; }
-  .signs-grid .date { font-style: italic; margin-bottom: 2px; line-height: 1.15; }
+  .signs-grid .date { font-style: italic; margin-bottom: 0; line-height: 1.0; }
+  .signs-grid .sig-line { line-height: 1.0; margin-top: 0; }
+  .signs-grid > div { min-height: 92px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; }
   .signs-grid .role { line-height: 1.2; }
   .coord-table tr, .info-table tr, .signs-grid { break-inside: avoid; page-break-inside: avoid; }
   .hint-txt {
@@ -263,7 +276,7 @@
     margin: 8mm 10mm;
   }
   @media print {
-    body { background: #fff; font-size: 12px; }
+    body { background: #fff; font-size: 13.5px; }
     .toolbar, .left-stack { display: none !important; }
     .workspace { display: block; padding: 0; max-width: none; }
     .sheet-wrap {
@@ -274,22 +287,47 @@
       flex-direction: column;
       box-shadow: none;
       padding: 0;
-      font-size: 12px;
-      line-height: 1.3;
+      font-size: 13.5px;
+      line-height: 1.42;
     }
     .sheet-title-box .main-title { font-size: 22px; }
-    .body-grid { grid-template-columns: 1.25fr 0.95fr; gap: 6px; flex: 1 1 auto; }
-    #diagramSvg { min-height: 240px; max-height: 340px; }
-    .signs-grid {
-      margin-top: auto;
-      padding-top: 14px;
-      padding-bottom: 18mm;
+    .info-table { margin-bottom: 8px; }
+    .info-table td { padding: 3.5px 6px; }
+    .body-grid {
+      grid-template-columns: 1.25fr 0.95fr;
       gap: 6px;
-      font-size: 11.5px;
+      flex: 1 1 auto;
+      min-height: 138mm;
+      max-height: 162mm;
+      align-items: stretch;
+    }
+    .box-panel {
+      height: 100%;
+      min-height: 136mm;
+      max-height: 160mm;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    #diagramSvg {
+      flex: 1 1 auto;
+      min-height: 92mm;
+      max-height: 122mm;
+      height: 100%;
+    }
+    .coord-table { font-size: 10px; }
+    .coord-table th, .coord-table td { padding: 1.5px 3px; }
+    .coord-table tbody tr.blank-row td { height: 14px; }
+    .signs-grid {
+      margin-top: 10px;
+      padding-top: 6px;
+      padding-bottom: 8mm;
+      gap: 6px;
+      font-size: 11px;
       break-inside: avoid;
       page-break-inside: avoid;
     }
-    .signs-grid .date { margin-bottom: 24mm; }
+    .signs-grid .date { margin-bottom: 0; line-height: 1.0; }
+    .signs-grid .sig-line { margin-top: 0; line-height: 1.0; margin-bottom: 18mm; }
   }
 </style>
 </head>
@@ -392,28 +430,28 @@
         DỰ ÁN: <span id="outDuAn">ĐƯỜNG LÝ THƯỜNG KIỆT (ĐOẠN ĐƯỜNG LÊ DUẨN - DƯƠNG MINH CHÂU), PHƯỜNG AN PHÚ, TỈNH GIA LAI</span>
       </div>
 
-      <div class="meta-bar">
+      <div class="meta-bar" style="justify-content:center;text-align:center;">
         <span>ĐỊA ĐIỂM: <span id="outDiaChiMeta">PHƯỜNG AN PHÚ - TỈNH GIA LAI</span></span>
-        <span>Tờ bản đồ địa chính số: <span id="outTo">64</span></span>
       </div>
 
       <table class="info-table">
         <tr>
-          <td style="width:30%;"><b>1. Số hiệu thửa đất:</b> <span id="outSoThua">71</span></td>
-          <td style="width:70%;"><b>2. Địa chỉ thửa đất:</b> <span id="outDiaChi">Làng Mơ Nú, phường An Phú, tỉnh Gia Lai</span></td>
+          <td colspan="2"><b>1. Số hiệu thửa đất:</b> <span id="outSoThua">71</span> &nbsp;&nbsp;|&nbsp;&nbsp; <b>Tờ bản đồ địa chính số:</b> <span id="outTo">64</span></td>
         </tr>
         <tr>
-          <td><b>3. Diện tích đo đạc thực tế:</b> <span id="outArea">0,00</span> m²</td>
-          <td><b>Mục đích sử dụng đất:</b> <span id="outMucDich">LUC</span> &nbsp;|&nbsp; <b>Chu vi:</b> <span id="outPerim">0,00</span> m</td>
+          <td colspan="2"><b>2. Địa chỉ thửa đất:</b> <span id="outDiaChi">Làng Mơ Nú, phường An Phú, tỉnh Gia Lai</span></td>
+        </tr>
+        <tr>
+          <td colspan="2"><b>3. Mục đích sử dụng đất:</b> <span id="outMucDich">LUC .....................</span></td>
         </tr>
         <tr>
           <td colspan="2"><b>4. Tên người sử dụng đất:</b> <span id="outChu"></span></td>
         </tr>
         <tr>
-          <td colspan="2"><b>5. Giấy tờ pháp lý về QSD đất:</b> Tờ bản đồ số: <span id="outTo5">64</span>; Thửa số: <span id="outThua5">71</span>; Diện tích trên giấy tờ: ............ m²</td>
+          <td colspan="2"><b>5. Giấy tờ pháp lý về QSD đất:</b> Tờ bản đồ số: <span id="outTo5">64</span>; Thửa số: <span id="outThua5">71</span>; Diện tích trên giấy tờ: ..................... m²</td>
         </tr>
         <tr>
-          <td colspan="2"><b>6. Tổng diện tích đất thu hồi:</b> (<span id="outThuHoi">14,0</span>) m² (Đất ở: ............ m²; đất TCLN: ............ m²; Đất TCHN: ............ m²)</td>
+          <td colspan="2"><b>6. Tổng diện tích đất thu hồi:</b> (<span id="outThuHoi">14,0</span>) m² (Đất ở: ..................... m²; đất TCLN: ..................... m²; Đất TCHN: ..................... m²)</td>
         </tr>
       </table>
 
@@ -423,7 +461,8 @@
           <svg id="diagramSvg" viewBox="0 0 400 360"></svg>
           <div class="note-box">
             <div><b>Ghi chú:</b> Tổng diện tích thu hồi: (<span id="outThuHoiNote">14,0</span>) m². Trong đó:</div>
-            <div>- Diện tích thu hồi trong GCNQSDđất: <span id="outTrongGcn">............</span> m² &nbsp;|&nbsp; Ngoài GCN: <span id="outNgoaiGcn">............</span> m²</div>
+            <div>- Diện tích thu hồi trong GCNQSDđất: <span id="outTrongGcn">.....................</span> m²</div>
+            <div>- Diện tích thu hồi ngoài GCNQSDđất: <span id="outNgoaiGcn">.....................</span> m²</div>
             <div>- Giáp ranh: <span id="outGiapRanh">Giáp đường / thửa lân cận</span> &nbsp;|&nbsp; Đơn vị tính bản vẽ: m</div>
           </div>
         </div>
@@ -444,10 +483,10 @@
       </div>
 
       <div class="signs-grid">
-        <div><div class="role">CHỦ SỬ DỤNG ĐẤT</div><div class="date">Ngày... tháng... năm 2026</div><div>(Ký, ghi rõ họ tên )</div></div>
-        <div><div class="role">BAN QUẢN LÝ PHƯỜNG</div><div class="date">Ngày... tháng... năm 2026</div><div>(Ký tên, đóng dấu)</div></div>
-        <div><div class="role">PHÒNG NN, HT &amp; ĐT</div><div class="date">Ngày... tháng... năm 2026</div><div>(Ký tên, đóng dấu)</div></div>
-        <div><div class="role">UBND PHƯỜNG AN PHÚ</div><div class="date">Ngày... tháng... năm 2026</div><div>(Ký tên, đóng dấu)</div></div>
+        <div><div class="role">CHỦ SỬ DỤNG ĐẤT</div><div class="date">Ngày... tháng... năm 2026</div><div class="sig-line">(Ký, ghi rõ họ tên )</div></div>
+        <div><div class="role">BAN QUẢN LÝ PHƯỜNG</div><div class="date">Ngày... tháng... năm 2026</div><div class="sig-line">(Ký tên, đóng dấu)</div></div>
+        <div><div class="role">PHÒNG NN, HT &amp; ĐT</div><div class="date">Ngày... tháng... năm 2026</div><div class="sig-line">(Ký tên, đóng dấu)</div></div>
+        <div><div class="role">UBND PHƯỜNG AN PHÚ</div><div class="date">Ngày... tháng... năm 2026</div><div class="sig-line">(Ký tên, đóng dấu)</div></div>
       </div>
     </main>
   </div>
@@ -610,7 +649,7 @@
     function renderDiagram(pts, edges, meta) {
       const svg = document.getElementById("diagramSvg");
       const rowCount = Array.isArray(pts) ? pts.length : 0;
-      const targetH = Math.max(300, Math.min(760, rowCount * 24 + 140));
+      const targetH = Math.max(240, Math.min(460, rowCount * 18 + 110));
       svg.setAttribute("viewBox", `0 0 400 ${targetH}`);
       svg.style.height = targetH + "px";
       if (!pts.length) { svg.innerHTML = ""; return; }
@@ -673,8 +712,8 @@
         mucDich: document.getElementById("mucDich").value,
         chu: document.getElementById("chuSuDung").value,
         thuHoi: document.getElementById("dtThuHoi").value,
-        trongGcn: document.getElementById("dtTrongGcn").value || "............",
-        ngoaiGcn: document.getElementById("dtNgoaiGcn").value || "............",
+        trongGcn: document.getElementById("dtTrongGcn").value || ".....................",
+        ngoaiGcn: document.getElementById("dtNgoaiGcn").value || ".....................",
         giapRanh: document.getElementById("giapRanh").value || "Giáp đường / thửa lân cận",
         area, perim
       };
@@ -695,9 +734,15 @@
       document.getElementById("outNgoaiGcn").textContent = meta.ngoaiGcn;
       document.getElementById("outGiapRanh").textContent = meta.giapRanh;
 
-      document.getElementById("coordTableBody").innerHTML = pts.map(([x, y], idx) =>
+      const minRows = 12;
+      const dataRowsHtml = pts.map(([x, y], idx) =>
         `<tr><td style="text-align:center;">${idx + 1}</td><td style="text-align:right;">${fmtVn(x, 2)}</td><td style="text-align:right;">${fmtVn(y, 2)}</td><td style="text-align:right;">${fmtVn(edges[idx], 2)}</td></tr>`
-      ).join("");
+      );
+      const blankCount = Math.max(0, minRows - dataRowsHtml.length);
+      for (let b = 0; b < blankCount; b++) {
+        dataRowsHtml.push(`<tr class="blank-row"><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>`);
+      }
+      document.getElementById("coordTableBody").innerHTML = dataRowsHtml.join("");
       renderDiagram(pts, edges, meta);
       const ta = document.getElementById("coordsInput");
       if (ta) {
