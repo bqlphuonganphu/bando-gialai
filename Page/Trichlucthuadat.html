@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trích lục thu hồi đất — VN-2000 Gia Lai</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.2/proj4.js"></script>
+<style>
+  :root {
+    --primary: #1a73e8;
+    --border: #333333;
+    --bg: #f1f3f4;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Times New Roman", Times, serif;
+    background: var(--bg);
+    color: #111;
+  }
+  .toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    padding: 10px 14px;
+    background: #ffffff;
+    border-bottom: 1px solid #dadce0;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 13px;
+  }
+  .toolbar button {
+    border: 1px solid #dadce0;
+    background: #f8f9fa;
+    color: #202124;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .toolbar button.primary {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+  }
+  .status-pill {
+    margin-left: auto;
+    font-size: 12px;
+    color: #188038;
+    font-weight: 600;
+  }
+  .workspace {
+    display: grid;
+    grid-template-columns: 360px 1fr;
+    gap: 14px;
+    padding: 14px;
+    max-width: 1440px;
+    margin: 0 auto;
+  }
+  .editor-card {
+    background: #fff;
+    border: 1px solid #dadce0;
+    border-radius: 8px;
+    padding: 12px;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: calc(100vh - 80px);
+    overflow-y: auto;
+  }
+  .editor-card h3 {
+    margin: 0 0 4px;
+    font-size: 13px;
+    color: var(--primary);
+  }
+  .field-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .field.full { grid-column: 1 / -1; }
+  .field label {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: #3c4043;
+  }
+  .field input, .field textarea {
+    border: 1px solid #dadce0;
+    border-radius: 5px;
+    padding: 5px 7px;
+    font-size: 11.5px;
+    font-family: Consolas, Monaco, monospace;
+  }
+  .field textarea {
+    min-height: 110px;
+    resize: vertical;
+  }
+  .sheet-wrap {
+    background: #fff;
+    width: 210mm;
+    min-height: 297mm;
+    margin: 0 auto;
+    padding: 10mm 12mm;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.12);
+    font-size: 11.5px;
+    line-height: 1.32;
+  }
+  .sheet-header {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 10px;
+    align-items: start;
+    margin-bottom: 6px;
+  }
+  .sheet-title-box {
+    text-align: center;
+    font-weight: bold;
+  }
+  .sheet-title-box .main-title {
+    font-size: 15px;
+    text-transform: uppercase;
+  }
+  .project-line {
+    text-align: center;
+    font-weight: bold;
+    font-size: 11px;
+    margin: 4px 0 6px;
+  }
+  .meta-bar {
+    display: flex;
+    justify-content: space-between;
+    font-weight: bold;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    padding: 3px 6px;
+    margin-bottom: 6px;
+    font-size: 11px;
+  }
+  .info-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 7px;
+  }
+  .info-table td {
+    border: 1px solid var(--border);
+    padding: 3px 6px;
+    vertical-align: top;
+  }
+  .body-grid {
+    display: grid;
+    grid-template-columns: 1.25fr 0.95fr;
+    gap: 8px;
+    align-items: stretch;
+  }
+  .box-panel {
+    border: 1px solid var(--border);
+    padding: 5px;
+    display: flex;
+    flex-direction: column;
+  }
+  .box-title {
+    font-weight: bold;
+    font-size: 11px;
+    margin-bottom: 4px;
+    text-align: center;
+  }
+  #diagramSvg {
+    width: 100%;
+    height: 360px;
+    border: 1px solid #999;
+    background: #fff;
+  }
+  .coord-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 10.5px;
+    font-family: Consolas, Monaco, monospace;
+  }
+  .coord-table th, .coord-table td {
+    border: 1px solid var(--border);
+    padding: 2.5px 4px;
+  }
+  .coord-table th {
+    background: #f1f3f4;
+    font-family: "Times New Roman", serif;
+    text-align: center;
+  }
+  .note-box {
+    border: 1px solid var(--border);
+    border-top: none;
+    padding: 5px 7px;
+    font-size: 11px;
+  }
+  .signs-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin-top: 10px;
+    text-align: center;
+    font-size: 10.5px;
+  }
+  .signs-grid .role { font-weight: bold; }
+  .signs-grid .date { font-style: italic; margin-bottom: 42px; }
+  @media (max-width: 1024px) {
+    .workspace { grid-template-columns: 1fr; }
+    .sheet-wrap { width: 100%; min-height: auto; padding: 12px; }
+    .body-grid { grid-template-columns: 1fr; }
+  }
+  @media print {
+    body { background: #fff; }
+    .toolbar, .editor-card { display: none !important; }
+    .workspace { display: block; padding: 0; max-width: none; }
+    .sheet-wrap { width: 100%; min-height: auto; box-shadow: none; padding: 0; }
+  }
+</style>
+</head>
+<body>
+  <div class="toolbar">
+    <button type="button" class="primary" onclick="window.print()">🖨️ In / Lưu PDF (A4)</button>
+    <button type="button" onclick="applyCoordsInput()">📐 Cập nhật sơ đồ &amp; bảng</button>
+    <button type="button" onclick="loadSampleParcel()">↺ Nạp mẫu thửa 71</button>
+    <button type="button" onclick="copyReportText()">📋 Sao chép báo cáo</button>
+    <span class="status-pill" id="statusPill">Sẵn sàng nhận dữ liệu từ bản đồ</span>
+  </div>
+
+  <div class="workspace">
+    <aside class="editor-card">
+      <h3>📝 Nhập / Nhận dữ liệu thửa đất</h3>
+      <div class="field-grid">
+        <div class="field">
+          <label for="soQuyetDinh">Số QĐ / Ngày</label>
+          <input id="soQuyetDinh" value="..../QĐ-UBND ngày ..../..../2026">
+        </div>
+        <div class="field">
+          <label for="toBanDo">Tờ bản đồ số</label>
+          <input id="toBanDo" value="64">
+        </div>
+        <div class="field">
+          <label for="soThua">1. Số hiệu thửa</label>
+          <input id="soThua" value="71">
+        </div>
+        <div class="field">
+          <label for="mucDich">Mục đích SD đất</label>
+          <input id="mucDich" value="LUC">
+        </div>
+        <div class="field full">
+          <label for="duAn">Tên dự án</label>
+          <input id="duAn" value="ĐƯỜNG LÝ THƯỜNG KIỆT (ĐOẠN ĐƯỜNG LÊ DUẨN - DƯƠNG MINH CHÂU), PHƯỜNG AN PHÚ, TỈNH GIA LAI">
+        </div>
+        <div class="field full">
+          <label for="diaChi">2. Địa chỉ thửa đất</label>
+          <input id="diaChi" value="Làng Mơ Nú, phường An Phú, tỉnh Gia Lai">
+        </div>
+        <div class="field full">
+          <label for="chuSuDung">4. Tên người sử dụng đất</label>
+          <input id="chuSuDung" placeholder="Nhập họ tên chủ sử dụng đất">
+        </div>
+        <div class="field">
+          <label for="dtThuHoi">6. DT thu hồi (m²)</label>
+          <input id="dtThuHoi" value="14,0">
+        </div>
+        <div class="field">
+          <label for="dtTrongGcn">Trong GCN (m²)</label>
+          <input id="dtTrongGcn" placeholder="0,0">
+        </div>
+        <div class="field">
+          <label for="dtNgoaiGcn">Ngoài GCN (m²)</label>
+          <input id="dtNgoaiGcn" placeholder="0,0">
+        </div>
+        <div class="field">
+          <label for="giapRanh">Giáp ranh</label>
+          <input id="giapRanh" value="Giáp đường / thửa lân cận">
+        </div>
+        <div class="field full">
+          <label for="coordsInput">Tọa độ VN-2000 (mỗi dòng: X, Y hoặc Lat, Lng nếu bật mode=wgs84)</label>
+          <textarea id="coordsInput"></textarea>
+        </div>
+      </div>
+    </aside>
+
+    <main class="sheet-wrap" id="sheetWrap">
+      <div class="sheet-header">
+        <div>
+          <div>(Kèm theo Quyết định số: <span id="outQd">..../QĐ-UBND ngày ..../..../2026</span>)</div>
+        </div>
+        <div class="sheet-title-box">
+          <div class="main-title">TRÍCH LỤC THU HỒI ĐẤT</div>
+        </div>
+      </div>
+
+      <div class="project-line">
+        DỰ ÁN: <span id="outDuAn">ĐƯỜNG LÝ THƯỜNG KIỆT (ĐOẠN ĐƯỜNG LÊ DUẨN - DƯƠNG MINH CHÂU), PHƯỜNG AN PHÚ, TỈNH GIA LAI</span>
+      </div>
+
+      <div class="meta-bar">
+        <span>ĐỊA ĐIỂM: <span id="outDiaChiMeta">PHƯỜNG AN PHÚ - TỈNH GIA LAI</span></span>
+        <span>Tờ bản đồ địa chính số: <span id="outTo">64</span></span>
+      </div>
+
+      <table class="info-table">
+        <tr>
+          <td style="width:30%;"><b>1. Số hiệu thửa đất:</b> <span id="outSoThua">71</span></td>
+          <td style="width:70%;"><b>2. Địa chỉ thửa đất:</b> <span id="outDiaChi">Làng Mơ Nú, phường An Phú, tỉnh Gia Lai</span></td>
+        </tr>
+        <tr>
+          <td><b>3. Diện tích đo đạc thực tế:</b> <span id="outArea">0,00</span> m²</td>
+          <td><b>Mục đích sử dụng đất:</b> <span id="outMucDich">LUC</span> &nbsp;|&nbsp; <b>Chu vi:</b> <span id="outPerim">0,00</span> m</td>
+        </tr>
+        <tr>
+          <td colspan="2"><b>4. Tên người sử dụng đất:</b> <span id="outChu"></span></td>
+        </tr>
+        <tr>
+          <td colspan="2"><b>5. Giấy tờ pháp lý về QSD đất:</b> Tờ bản đồ số: <span id="outTo5">64</span>; Thửa số: <span id="outThua5">71</span>; Diện tích trên giấy tờ: ...... m²</td>
+        </tr>
+        <tr>
+          <td colspan="2"><b>6. Tổng diện tích đất thu hồi:</b> (<span id="outThuHoi">14,0</span>) m² (Đất ở: .... m²; đất TCLN: .... m²; Đất TCHN: .... m²)</td>
+        </tr>
+      </table>
+
+      <div class="body-grid">
+        <div class="box-panel">
+          <div class="box-title">7. SƠ ĐỒ THỬA ĐẤT</div>
+          <svg id="diagramSvg" viewBox="0 0 400 360"></svg>
+          <div class="note-box">
+            <div><b>Ghi chú:</b> Tổng diện tích thu hồi: (<span id="outThuHoiNote">14,0</span>) m². Trong đó:</div>
+            <div>- Diện tích thu hồi trong GCNQSDđất: <span id="outTrongGcn">....</span> m² &nbsp;|&nbsp; Ngoài GCN: <span id="outNgoaiGcn">....</span> m²</div>
+            <div>- Giáp ranh: <span id="outGiapRanh">Giáp đường / thửa lân cận</span> &nbsp;|&nbsp; Đơn vị tính bản vẽ: m</div>
+          </div>
+        </div>
+        <div class="box-panel">
+          <div class="box-title">8. TỌA ĐỘ VÀ CHIỀU DÀI CẠNH THỬA</div>
+          <table class="coord-table">
+            <thead>
+              <tr>
+                <th>Điểm</th>
+                <th>X (Bắc)</th>
+                <th>Y (Đông)</th>
+                <th>Cạnh (m)</th>
+              </tr>
+            </thead>
+            <tbody id="coordTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="signs-grid">
+        <div><div class="role">CHỦ SỬ DỤNG ĐẤT</div><div class="date">Ngày... tháng... năm 2026</div><div>(Ký, ghi rõ họ tên)</div></div>
+        <div><div class="role">BAN QUẢN LÝ PHƯỜNG</div><div class="date">Ngày... tháng... năm 2026</div><div>(Ký, xác nhận)</div></div>
+        <div><div class="role">PHÒNG NN, HT &amp; ĐT</div><div class="date">Ngày... tháng... năm 2026</div><div>(Ký, kiểm tra)</div></div>
+        <div><div class="role">UBND PHƯỜNG AN PHÚ</div><div class="date">Ngày... tháng... năm 2026</div><div>(Ký, đóng dấu)</div></div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const VN2000_GIALAI = "+proj=tmerc +lat_0=0 +lon_0=108.5 +k=0.9999 +x_0=500000 +y_0=0 +ellps=WGS84 +towgs84=-191.90441429,-39.30318279,-111.45032835,0.00928836,-0.01975479,0.00427372,0.252906278 +units=m +no_defs";
+    const SAMPLE_XY = [
+      [1547755.09, 450923.77],
+      [1547753.05, 450967.23],
+      [1547737.05, 450967.86],
+      [1547735.11, 450967.94],
+      [1547735.08, 450967.94],
+      [1547735.16, 450967.63],
+      [1547738.45, 450954.96],
+      [1547740.72, 450946.24],
+      [1547745.32, 450920.94],
+      [1547749.49, 450922.43],
+      [1547752.98, 450923.16]
+    ];
+
+    function fmtVn(n, d = 2) {
+      return Number(n).toFixed(d).replace(".", ",");
+    }
+
+    function parseCoordsText(raw, isWgs84 = false) {
+      const pts = [];
+      for (const line of String(raw || "").split(/?
+/)) {
+        const nums = line.match(/-?\d+(?:[.,]\d+)?/g);
+        if (!nums || nums.length < 2) continue;
+        const a = parseFloat(nums[0].replace(",", "."));
+        const b = parseFloat(nums[1].replace(",", "."));
+        if (!isFinite(a) || !isFinite(b)) continue;
+        if (isWgs84) {
+          const [y, x] = proj4("EPSG:4326", VN2000_GIALAI, [b, a]);
+          pts.push([x, y]);
+        } else {
+          pts.push(a < 900000 && b > 1000000 ? [b, a] : [a, b]);
+        }
+      }
+      return pts;
+    }
+
+    function computeMetrics(pts) {
+      const n = pts.length;
+      const edges = [];
+      let perim = 0;
+      let area2 = 0;
+      for (let i = 0; i < n; i++) {
+        const [x1, y1] = pts[i];
+        const [x2, y2] = pts[(i + 1) % n];
+        const len = Math.hypot(x2 - x1, y2 - y1);
+        edges.push(len);
+        perim += len;
+        area2 += x1 * y2 - x2 * y1;
+      }
+      return { edges, perim, area: Math.abs(area2) / 2 };
+    }
+
+    function renderDiagram(pts, edges, meta) {
+      const svg = document.getElementById("diagramSvg");
+      if (!pts.length) { svg.innerHTML = ""; return; }
+      const xs = pts.map(p => p[1]); // Y (Đông) -> trục ngang
+      const ys = pts.map(p => p[0]); // X (Bắc) -> trục dọc
+      const minX = Math.min(...xs), maxX = Math.max(...xs);
+      const minY = Math.min(...ys), maxY = Math.max(...ys);
+      const spanX = Math.max(maxX - minX, 1);
+      const spanY = Math.max(maxY - minY, 1);
+      const pad = 42;
+      const scale = Math.min((400 - pad * 2) / spanX, (360 - pad * 2) / spanY);
+
+      const screenPts = pts.map(([x, y]) => [
+        pad + (y - minY) * scale,
+        360 - (pad + (x - minX) * scale)
+      ]);
+
+      const polyStr = screenPts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
+      let parts = [`<polygon points="${polyStr}" fill="rgba(255,193,7,0.28)" stroke="#d93025" stroke-width="2" />`];
+
+      for (let i = 0; i < screenPts.length; i++) {
+        const [x1, y1] = screenPts[i];
+        const [x2, y2] = screenPts[(i + 1) % screenPts.length];
+        const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+        parts.push(`<text x="${mx.toFixed(1)}" y="${(my - 3).toFixed(1)}" text-anchor="middle" font-size="9.5" fill="#0d47a1" font-family="Arial">${fmtVn(edges[i], 2)}</text>`);
+      }
+
+      screenPts.forEach(([sx, sy], i) => {
+        parts.push(`<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="7" fill="#1a73e8" stroke="#fff" stroke-width="1.2" />`);
+        parts.push(`<text x="${sx.toFixed(1)}" y="${(sy + 3).toFixed(1)}" text-anchor="middle" font-size="8.5" fill="#fff" font-weight="bold" font-family="Arial">${i + 1}</text>`);
+      });
+
+      const cx = screenPts.reduce((s, p) => s + p[0], 0) / screenPts.length;
+      const cy = screenPts.reduce((s, p) => s + p[1], 0) / screenPts.length;
+      parts.push(`<text x="${cx.toFixed(1)}" y="${(cy - 6).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="bold" fill="#b31412">${meta.soThua || ""}</text>`);
+      parts.push(`<text x="${cx.toFixed(1)}" y="${(cy + 8).toFixed(1)}" text-anchor="middle" font-size="10" fill="#111">${fmtVn(meta.area, 1)} m²</text>`);
+      svg.innerHTML = parts.join("");
+    }
+
+    function applyCoordsInput() {
+      const params = new URLSearchParams(window.location.search);
+      const isWgs84 = params.get("mode") === "wgs84";
+      const pts = parseCoordsText(document.getElementById("coordsInput").value, isWgs84);
+      if (pts.length < 3) {
+        alert("Cần ít nhất 3 đỉnh tọa độ hợp lệ.");
+        return;
+      }
+      const { edges, perim, area } = computeMetrics(pts);
+
+      const meta = {
+        soQd: document.getElementById("soQuyetDinh").value,
+        duAn: document.getElementById("duAn").value,
+        toBanDo: document.getElementById("toBanDo").value,
+        soThua: document.getElementById("soThua").value,
+        diaChi: document.getElementById("diaChi").value,
+        mucDich: document.getElementById("mucDich").value,
+        chu: document.getElementById("chuSuDung").value,
+        thuHoi: document.getElementById("dtThuHoi").value,
+        trongGcn: document.getElementById("dtTrongGcn").value || "....",
+        ngoaiGcn: document.getElementById("dtNgoaiGcn").value || "....",
+        giapRanh: document.getElementById("giapRanh").value || "Giáp đường / thửa lân cận",
+        area, perim
+      };
+
+      document.getElementById("outQd").textContent = meta.soQd;
+      document.getElementById("outDuAn").textContent = meta.duAn;
+      document.getElementById("outTo").textContent = meta.toBanDo;
+      document.getElementById("outTo5").textContent = meta.toBanDo;
+      document.getElementById("outSoThua").textContent = meta.soThua;
+      document.getElementById("outThua5").textContent = meta.soThua;
+      document.getElementById("outDiaChi").textContent = meta.diaChi;
+      document.getElementById("outChu").textContent = meta.chu;
+      document.getElementById("outArea").textContent = fmtVn(area, 2);
+      document.getElementById("outPerim").textContent = fmtVn(perim, 2);
+      document.getElementById("outMucDich").textContent = meta.mucDich;
+      document.getElementById("outThuHoi").textContent = meta.thuHoi;
+      document.getElementById("outThuHoiNote").textContent = meta.thuHoi;
+      document.getElementById("outTrongGcn").textContent = meta.trongGcn;
+      document.getElementById("outNgoaiGcn").textContent = meta.ngoaiGcn;
+      document.getElementById("outGiapRanh").textContent = meta.giapRanh;
+
+      const tbody = document.getElementById("coordTableBody");
+      tbody.innerHTML = pts.map(([x, y], idx) =>
+        `<tr><td style="text-align:center;">${idx + 1}</td><td style="text-align:right;">${fmtVn(x, 2)}</td><td style="text-align:right;">${fmtVn(y, 2)}</td><td style="text-align:right;">${fmtVn(edges[idx], 2)}</td></tr>`
+      ).join("");
+
+      renderDiagram(pts, edges, meta);
+    }
+
+    function loadSampleParcel() {
+      document.getElementById("coordsInput").value = SAMPLE_XY.map(p => `${p[0].toFixed(2)}, ${p[1].toFixed(2)}`).join("
+");
+      applyCoordsInput();
+    }
+
+    function copyReportText() {
+      const text = document.getElementById("sheetWrap").innerText;
+      navigator.clipboard?.writeText(text).then(() => {
+        document.getElementById("statusPill").textContent = "✓ Đã sao chép nội dung trích lục";
+      });
+    }
+
+    window.addEventListener("message", (event) => {
+      const payload = event.data;
+      if (!payload || payload.type !== "TRICH_LUC_PARCEL") return;
+      if (payload.soThua) document.getElementById("soThua").value = payload.soThua;
+      if (payload.toBanDo) document.getElementById("toBanDo").value = payload.toBanDo;
+      if (payload.diaChi) document.getElementById("diaChi").value = payload.diaChi;
+      if (payload.mucDich) document.getElementById("mucDich").value = payload.mucDich;
+      if (payload.chuSuDung) document.getElementById("chuSuDung").value = payload.chuSuDung;
+      if (payload.dtThuHoi) document.getElementById("dtThuHoi").value = payload.dtThuHoi;
+      if (Array.isArray(payload.vnPts) && payload.vnPts.length >= 3) {
+        document.getElementById("coordsInput").value = payload.vnPts.map(p => `${Number(p[1]).toFixed(3)}, ${Number(p[0]).toFixed(3)}`).join("
+");
+      }
+      applyCoordsInput();
+      document.getElementById("statusPill").textContent = "✓ Đã nhận thửa đất từ bản đồ";
+    });
+
+    (function initFromQuery() {
+      const params = new URLSearchParams(window.location.search);
+      const ptsParam = params.get("pts");
+      if (params.get("soThua")) document.getElementById("soThua").value = params.get("soThua");
+      if (params.get("toBanDo")) document.getElementById("toBanDo").value = params.get("toBanDo");
+      if (params.get("mucDich")) document.getElementById("mucDich").value = params.get("mucDich");
+      if (params.get("dtThuHoi")) document.getElementById("dtThuHoi").value = params.get("dtThuHoi");
+      if (ptsParam) {
+        document.getElementById("coordsInput").value = ptsParam.split(";").join("
+");
+        applyCoordsInput();
+      } else {
+        loadSampleParcel();
+      }
+    })();
+  </script>
+</body>
+</html>
