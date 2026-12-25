@@ -138,10 +138,11 @@
     line-height: 1.32;
   }
   .sheet-header {
-    display: grid;
-    grid-template-columns: 1.15fr 1fr;
-    gap: 10px;
-    align-items: start;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
     margin-bottom: 6px;
   }
   .sheet-title-box {
@@ -149,8 +150,13 @@
     font-weight: bold;
   }
   .sheet-title-box .main-title {
-    font-size: 15px;
+    font-size: 21px;
+    letter-spacing: 0.4px;
     text-transform: uppercase;
+  }
+  .sheet-qd-sub {
+    font-size: 12px;
+    margin-top: 2px;
   }
   .project-line {
     text-align: center;
@@ -232,7 +238,7 @@
     font-size: 10.5px;
   }
   .signs-grid .role { font-weight: bold; }
-  .signs-grid .date { font-style: italic; margin-bottom: 42px; }
+  .signs-grid .date { font-style: italic; margin-bottom: 6px; }
   .hint-txt {
     font-size: 10.5px;
     color: #5f6368;
@@ -341,11 +347,9 @@
 
     <main class="sheet-wrap" id="sheetWrap">
       <div class="sheet-header">
-        <div>
-          <div>(Kèm theo Quyết định số: <span id="outQd">..../QĐ-UBND ngày ..../..../2026</span>)</div>
-        </div>
         <div class="sheet-title-box">
           <div class="main-title">TRÍCH LỤC THU HỒI ĐẤT</div>
+          <div class="sheet-qd-sub">(Kèm theo Quyết định số: <span id="outQd">..../QĐ-UBND ngày ..../..../2026</span>)</div>
         </div>
       </div>
 
@@ -655,20 +659,49 @@
       });
     }
 
-    window.addEventListener("message", (event) => {
-      const payload = event.data;
+    const TRICH_LUC_STORAGE_KEY = "vn2000_trich_luc_parcel_v1";
+
+    function applyParcelPayload(payload) {
       if (!payload || payload.type !== "TRICH_LUC_PARCEL") return;
-      if (payload.soThua) document.getElementById("soThua").value = payload.soThua;
-      if (payload.toBanDo) document.getElementById("toBanDo").value = payload.toBanDo;
-      if (payload.diaChi) document.getElementById("diaChi").value = payload.diaChi;
-      if (payload.mucDich) document.getElementById("mucDich").value = payload.mucDich;
-      if (payload.chuSuDung) document.getElementById("chuSuDung").value = payload.chuSuDung;
-      if (payload.dtThuHoi) document.getElementById("dtThuHoi").value = payload.dtThuHoi;
+      if (payload.soThua !== undefined) document.getElementById("soThua").value = payload.soThua;
+      if (payload.toBanDo !== undefined) document.getElementById("toBanDo").value = payload.toBanDo;
+      if (payload.diaChi !== undefined) document.getElementById("diaChi").value = payload.diaChi;
+      if (payload.mucDich !== undefined) document.getElementById("mucDich").value = payload.mucDich;
+      if (payload.chuSuDung !== undefined) document.getElementById("chuSuDung").value = payload.chuSuDung;
+      if (payload.dtThuHoi !== undefined) document.getElementById("dtThuHoi").value = payload.dtThuHoi;
       if (Array.isArray(payload.vnPts) && payload.vnPts.length >= 3) {
         document.getElementById("coordsInput").value = payload.vnPts.map(p => `${Number(p[1]).toFixed(3)}, ${Number(p[0]).toFixed(3)}`).join("\n");
       }
       applyCoordsInput();
+      document.getElementById("statusPill").textContent = "✓ Đã nhận thửa mới từ bản đồ";
+    }
+
+    window.addEventListener("message", (event) => {
+      applyParcelPayload(event.data);
     });
+
+    window.addEventListener("storage", (event) => {
+      if (event.key === TRICH_LUC_STORAGE_KEY && event.newValue) {
+        try { applyParcelPayload(JSON.parse(event.newValue)); } catch (e) {}
+      }
+    });
+
+    (function hydrateFromBridge() {
+      try {
+        if (window.opener && !window.opener.closed) {
+          window.opener.postMessage({ type: "REQUEST_TRICH_LUC_PARCEL" }, "*");
+        }
+      } catch (e) {}
+      try {
+        const raw = localStorage.getItem(TRICH_LUC_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && (Date.now() - (parsed.savedAt || 0)) < 1000 * 60 * 60 * 24) {
+            applyParcelPayload(parsed);
+          }
+        }
+      } catch (e) {}
+    })();
 
     loadSampleParcel();
     loadSelectedDataSource();
