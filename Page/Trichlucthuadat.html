@@ -334,7 +334,7 @@
   body.sodo-only .meta-bar,
   body.sodo-only .info-table,
   body.sodo-only .signs-grid,
-  body.sodo-only .card:has(#soQuyetDinh) {
+  body.sodo-only .info-card {
     display: none !important;
   }
   body.sodo-only .sheet-wrap {
@@ -380,7 +380,7 @@
         <div class="hint-txt">Bấm vào vùng/thửa đất trên bản đồ (hoặc chọn 1 lớp khác ở thanh trên) để tự đổ tọa độ X, Y, chiều dài cạnh và diện tích vào biểu mẫu.</div>
       </section>
 
-      <aside class="card">
+      <aside class="card info-card">
         <h3>📝 Thông tin trích lục thu hồi đất</h3>
         <div class="field-grid">
           <div class="field">
@@ -622,7 +622,9 @@
       document.body.classList.toggle("sodo-only", isOn);
       const btn = document.getElementById("sodoModeBtn");
       if (btn) btn.classList.toggle("active", isOn);
-      setTimeout(() => map.invalidateSize(), 120);
+      setTimeout(() => {
+        if (typeof map !== "undefined" && map.invalidateSize) map.invalidateSize();
+      }, 120);
     }
 
     (function checkDirectSodoParam() {
@@ -635,7 +637,6 @@
         const rawPts = params.get("pts").split(";").map(s => s.trim()).filter(Boolean).join("\n");
         if (rawPts) {
           document.getElementById("coordsInput").value = rawPts;
-          applyCoordsInput();
         }
       }
     })();
@@ -879,8 +880,13 @@
     }
 
     function applyCoordsInput() {
-      const pts = parseCoordsText(document.getElementById("coordsInput").value);
-      if (pts.length < 3) return;
+      const taEl = document.getElementById("coordsInput");
+      const pts = parseCoordsText(taEl ? taEl.value : "");
+      if (pts.length < 3) {
+        const st = document.getElementById("statusPill");
+        if (st) st.textContent = "⚠️ Cần ít nhất 3 tọa độ X, Y";
+        return;
+      }
       const { edges, perim, area } = computeMetrics(pts);
       const meta = {
         soQd: document.getElementById("soQuyetDinh").value,
