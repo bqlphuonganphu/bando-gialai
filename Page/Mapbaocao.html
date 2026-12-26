@@ -366,8 +366,8 @@
     position: absolute;
     top: calc(10px + env(safe-area-inset-top));
     right: calc(58px + env(safe-area-inset-right));
-    width: 176px;
-    min-width: 120px;
+    width: 225px;
+    min-width: 135px;
     max-width: calc(100vw - 70px);
     min-height: 160px;
     max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
@@ -378,7 +378,7 @@
     display: none;
     flex-direction: column;
     overflow: hidden;
-    padding-left: 7px;
+    padding-left: 10px;
     padding-bottom: 12px;
   }
 
@@ -681,7 +681,7 @@
   }
 
   .sublayers-list {
-    padding: 2px 4px 4px 9px;
+    padding: 3px 5px 5px 14px;
     display: flex;
     flex-direction: column;
     gap: 3px;
@@ -808,8 +808,8 @@
     font-size: 9px;
     font-family: Consolas, Monaco, monospace;
     padding: 0 1px 0 2px;
-    width: 26px;
-    min-width: 24px;
+    width: 30px;
+    min-width: 28px;
     height: 16px;
     line-height: 1;
     cursor: pointer;
@@ -1042,15 +1042,10 @@
   }
 
   .tool-panel.parcel-wide {
-    width: auto;
-    min-width: 188px;
-    max-width: min(360px, calc(100vw - 96px));
+    width: 188px;
     height: auto;
+    max-width: calc(100vw - 96px);
     max-height: calc(100dvh - 56px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-  }
-  .tool-panel.parcel-wide.manual-sized {
-    width: var(--manual-w, auto);
-    height: var(--manual-h, auto);
   }
 
   .tool-panel.parcel-wide .tool-body {
@@ -1122,7 +1117,7 @@
     justify-content: center;
     align-items: center;
     gap: 4px;
-    width: 100%;
+    width: 88%;
     margin: 0 auto;
   }
 
@@ -1464,7 +1459,7 @@
     }
     .layer-panel {
       right: calc(52px + env(safe-area-inset-right));
-      width: 146px;
+      width: 165px;
     }
     .tool-panel {
       left: calc(8px + env(safe-area-inset-left));
@@ -1579,11 +1574,11 @@
             </div>
           </div>
 
-          <div class="btn-row" style="flex-wrap:wrap;gap:4px;">
-            <button type="button" class="action-btn primary" style="white-space:nowrap;" onclick="exportTrichLucModal()" title="Xuất trích lục thu hồi đất theo mẫu">📄 Trích lục</button>
+          <div class="btn-row">
             <button type="button" class="action-btn" style="white-space:nowrap;" onclick="copyParcelReport()" title="Sao chép diện tích (m²), chu vi (m), đỉnh X/Y và cạnh (m)">📋 Copy</button>
             <button type="button" class="action-btn" style="white-space:nowrap;" onclick="toggleParcelPasteBox()" title="Dán danh sách tọa độ X, Y VN-2000 từ Excel/Sổ đỏ">📥 Dán X,Y</button>
-            <button type="button" class="action-btn" style="flex:0 0 34px;" onclick="zoomToParcel()" title="Phóng tới toàn bộ thửa đất">🎯</button>
+            <button type="button" class="action-btn" style="flex:0 0 38px;" onclick="zoomToParcel()" title="Phóng tới toàn bộ thửa đất">🎯</button>
+            <button type="button" class="action-btn" style="white-space:nowrap;" onclick="exportTrichLucModal()" title="Xuất trích lục thu hồi đất theo mẫu">📄 Trích lục</button>
           </div>
           <div class="parcel-copy-ok" id="parcelCopyOk">✓ Đã sao chép bảng tọa độ & cạnh (m)!</div>
 
@@ -2046,7 +2041,7 @@
       try {
         const savedSize = JSON.parse(localStorage.getItem(PANEL_SIZE_KEY) || "null");
         if (savedSize) {
-          if (savedSize.w) panel.style.width = Math.max(120, Math.min(window.innerWidth - 64, savedSize.w)) + 'px';
+          if (savedSize.w) panel.style.width = Math.max(135, Math.min(window.innerWidth - 70, savedSize.w)) + 'px';
           if (savedSize.h) panel.style.height = Math.max(160, Math.min(window.innerHeight - 24, savedSize.h)) + 'px';
         }
       } catch (e) {}
@@ -2081,8 +2076,8 @@
       resizerW.addEventListener('pointermove', (e) => {
         if (!isResizingW) return;
         const deltaX = startX - e.clientX;
-        const maxW = Math.min(340, window.innerWidth - 64);
-        const newWidth = Math.max(120, Math.min(maxW, startWidth + deltaX));
+        const maxW = Math.min(420, window.innerWidth - 70);
+        const newWidth = Math.max(135, Math.min(maxW, startWidth + deltaX));
         panel.style.width = newWidth + 'px';
         e.preventDefault();
       });
@@ -3375,7 +3370,6 @@
     let measurePanelPos = null;
     let measurePanelSize = null;
     let measureManualHeight = false;
-      measureManualWidth = false;
 
     function getMeasurePanelPos() {
       return measurePanelPos ? { left: measurePanelPos.left, top: measurePanelPos.top } : null;
@@ -3450,13 +3444,11 @@
           const dy = e.clientY - startY;
 
           if (mode === 'right') {
-            measureManualWidth = true;
             applyMeasurePanelSize({ width: startW + dx });
           } else if (mode === 'bottom') {
             measureManualHeight = true;
             applyMeasurePanelSize({ height: startH + dy });
           } else if (mode === 'xy') {
-            measureManualWidth = true;
             measureManualHeight = true;
             applyMeasurePanelSize({ width: startW + dx, height: startH + dy });
           } else if (mode === 'left') {
@@ -3468,7 +3460,6 @@
             panel.style.width = newW + 'px';
             panel.style.maxWidth = 'none';
             measurePanelPos = { left: newLeft, top: Math.round(startTop) };
-            measureManualWidth = true;
             measurePanelSize = {
               width: newW,
               height: measurePanelSize ? measurePanelSize.height : Math.round(startH)
@@ -3754,17 +3745,6 @@
       }
     }
 
-    window.addEventListener("message", (event) => {
-      const d = event.data;
-      if (!d || d.type !== "REQUEST_TRICH_LUC_PARCEL") return;
-      try {
-        const raw = localStorage.getItem("vn2000_trich_luc_parcel_v1");
-        if (raw && event.source && event.source.postMessage) {
-          event.source.postMessage(JSON.parse(raw), "*");
-        }
-      } catch (e) {}
-    });
-
     function exportTrichLucModal() {
       if (!Array.isArray(measurePoints) || measurePoints.length < 3) {
         alert("Vui lòng kích chọn hoặc vẽ 1 thửa đất (tối thiểu 3 đỉnh) trước khi xuất phiếu trích lục.");
@@ -3797,16 +3777,7 @@
         localStorage.setItem("vn2000_trich_luc_parcel_v1", JSON.stringify(payload));
       } catch (e) {}
 
-      const qs = new URLSearchParams({
-        soThua: soThua || "",
-        toBanDo: toBanDo || "",
-        diaChi: diaChi || "",
-        mucDich: mucDich || "",
-        chuSuDung: chuSuDung || "",
-        dtThuHoi: dtThuHoi || "",
-        pts: (m.vnPts || []).map(p => `${Number(p[1]).toFixed(2)},${Number(p[0]).toFixed(2)}`).join(";")
-      });
-      const targetUrl = `./Trichlucthuadat.html?${qs.toString()}`;
+      const targetUrl = "./Trichlucthuadat.html";
       const tlWin = window.open(targetUrl, "TrichLucThuadatWin");
       if (tlWin) {
         setTimeout(() => {
@@ -3874,7 +3845,6 @@
       measurePoints = [];
       matchedParcelInfoHtml = '';
       measureManualHeight = false;
-      measureManualWidth = false;
       if (measurePanelSize) measurePanelSize.height = null;
       map.closePopup();
       const hintEl = document.getElementById('measureHint');
@@ -3946,54 +3916,13 @@
           ).join('') +
           `</tbody></table>`;
       }
-      autoFitMeasurePanelToData(metrics);
       syncMeasurePanelHeightToData(n);
-    }
-
-    let measureManualWidth = false;
-
-    function autoFitMeasurePanelToData(metrics = null) {
-      const panel = document.getElementById('measurePanel');
-      const tableWrap = document.getElementById('parcelTableWrap');
-      if (!panel || !panel.classList.contains('open')) return;
-      if (measureManualWidth) return;
-
-      const rect = panel.getBoundingClientRect();
-      const left = rect.left || 52;
-      const maxViewportW = Math.max(176, window.innerWidth - left - 14);
-
-      if (!isParcelMode()) {
-        panel.style.width = '';
-        panel.style.maxWidth = Math.min(260, maxViewportW) + 'px';
-        return;
-      }
-
-      const n = measurePoints.length;
-      const hasPin = !!(matchedParcelInfoHtml && n >= 3);
-      let baseW = parcelTableTab === 'vertices' ? 248 : 204;
-      if (n >= 10) baseW += 16;
-      if (hasPin) baseW += 24;
-
-      if (metrics && Array.isArray(metrics.vnPts) && metrics.vnPts.length > 0 && parcelTableTab === 'vertices') {
-        const maxLen = Math.max(...metrics.vnPts.map(p => `${p[1].toFixed(3)} ${p[0].toFixed(3)}`.length));
-        if (maxLen > 18) baseW += Math.min(54, (maxLen - 18) * 3.5);
-      }
-
-      const finalW = Math.round(Math.max(182, Math.min(maxViewportW, Math.min(350, baseW))));
-      panel.style.width = finalW + 'px';
-      panel.style.maxWidth = finalW + 'px';
-      if (measurePanelSize) measurePanelSize.width = finalW;
-
-      if (tableWrap && tableWrap.style.display !== 'none') {
-        tableWrap.style.overflowX = finalW < 235 ? 'auto' : 'hidden';
-      }
     }
 
     function syncMeasurePanelHeightToData(rowCount = measurePoints.length) {
       const panel = document.getElementById('measurePanel');
       const tableWrap = document.getElementById('parcelTableWrap');
       if (!panel || !panel.classList.contains('open')) return;
-      autoFitMeasurePanelToData();
 
       const rect = panel.getBoundingClientRect();
       const topOffset = Math.max(6, rect.top || 10);
