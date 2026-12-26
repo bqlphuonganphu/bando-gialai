@@ -411,6 +411,10 @@
             <input id="giapRanh" value="Giáp đường / thửa lân cận">
           </div>
           <div class="field full">
+            <label for="neighborsInput">Thửa lân cận / cạnh ngắn giáp ranh (mỗi dòng: Tên/Số thửa, X1, Y1, X2, Y2 hoặc chỉ tên thửa)</label>
+            <textarea id="neighborsInput" style="min-height:66px;" placeholder="Thửa 70 (lân cận), 1547753.05, 450967.23, 1547737.05, 450967.86&#10;Thửa 72 (lân cận)"></textarea>
+          </div>
+          <div class="field full">
             <label for="coordsInput">Tọa độ VN-2000 (mỗi dòng: X, Y)</label>
             <textarea id="coordsInput"></textarea>
           </div>
@@ -514,6 +518,7 @@
     const dataLayerGroup = L.featureGroup().addTo(map);
     const highlightLayer = L.featureGroup().addTo(map);
     let pickMode = true;
+    let neighborFeatures = [];
 
     function fmtVn(n, d = 2) {
       return Number(n).toFixed(d).replace(".", ",");
@@ -527,14 +532,19 @@
     }
 
     function buildCandidateUrls(relPath) {
-      const clean = relPath.replace(/^(\.\.\/|\.\/)+/, "");
+      const clean = String(relPath || "").replace(/^(\.\.\/|\.\/)+/, "");
+      const encodedClean = clean.split("/").map(encodeURIComponent).join("/");
       const baseName = clean.replace(/^Data\//i, "");
+      const encodedBase = encodeURIComponent(baseName);
       return [
         relPath,
         "../Data/" + baseName,
+        "../Data/" + encodedBase,
+        "../" + encodedClean,
         "./Data/" + baseName,
-        "./" + baseName
-      ].filter((v, i, a) => a.indexOf(v) === i);
+        "./" + encodedBase,
+        "https://bqlphuonganphu.github.io/bando-gialai/Data/" + encodedBase
+      ].filter((v, i, a) => v && a.indexOf(v) === i);
     }
 
     async function loadSelectedDataSource() {
@@ -544,6 +554,7 @@
       status.textContent = "⏳ Đang tải từ Data/...";
       dataLayerGroup.clearLayers();
       highlightLayer.clearLayers();
+      neighborFeatures = [];
 
       try {
         let res = null;
@@ -564,18 +575,22 @@
           kmlText = await res.text();
         }
 
-        const dom = new DOMParser().parseFromString(kmlText, "text/xml");
-        const geo = toGeoJSON.kml(dom);
+        const cleanXml = kmlText.replace(/<\/?([a-zA-Z0-9_-]+):/g, (m, pfx) => pfx === "xmlns" ? m : "<" + (m.startsWith("</") ? "/" : ""));
+        const dom = new DOMParser().parseFromString(cleanXml, "text/xml");
+        const kmlConverter = (window.toGeoJSON && window.toGeoJSON.kml) || (window.togeojson && window.togeojson.kml);
+        if (!kmlConverter) throw new Error("Thiếu thư viện toGeoJSON");
+        const geo = kmlConverter(dom);
         let count = 0;
 
         const layer = L.geoJSON(geo, {
           style: { color: "#1a73e8", weight: 2, fillColor: "#ffc107", fillOpacity: 0.2 },
           onEachFeature: (feat, lyr) => {
             count++;
+            collectNeighborFeature(feat);
             lyr.on("click", (e) => {
               if (!pickMode) return;
               L.DomEvent.stopPropagation(e);
-              applyFeatureToForm(feat, lyr);
+              applyFeatureToForm(feat, lyr, count - 1);
             });
           }
         }).addTo(dataLayerGroup);
@@ -589,7 +604,7 @@
       }
     }
 
-    function applyFeatureToForm(feat, lyr) {
+    function applyFeatureToForm(feat, lyr, featIndex = -1) {
       const g = feat && feat.geometry;
       const props = (feat && feat.properties) || {};
       let ring = null;
@@ -646,6 +661,123 @@
       return { edges, perim, area: Math.abs(area2) / 2 };
     }
 
+    function collectNeighborFeature(feat) {
+      const g = feat && feat.geometry;
+      if (!g) return;
+      const props = feat.properties || {};
+      const label = (props.name || props["STT:"] || "Thửa lân cận").toString().trim();
+      const rings = [];
+      if (g.type === "Polygon" && g.coordinates?.[0]) rings.push(g.coordinates[0]);
+      else if (g.type === "MultiPolygon") {
+        (g.coordinates || []).forEach(p => { if (p && p[0]) rings.push(p[0]); });
+      } else if (g.type === "LineString" && g.coordinates?.length >= 2) {
+        rings.push(g.coordinates);
+      }
+      rings.forEach(ring => {
+        const xyPts = ring.map(([lng, lat]) => {
+          const [y, x] = proj4("EPSG:4326", VN2000_GIALAI, [lng, lat]);
+          return [x, y];
+        }).filter(p => isFinite(p[0]) && isFinite(p[1]));
+        if (xyPts.length >= 2) neighborFeatures.push({ label, pts: xyPts });
+      });
+    }
+
+    function buildNeighborStubs(mainPts, minX, maxX, minY, maxY, scale, targetH, pad) {
+      const toScreen = ([x, y]) => [pad + (y - minX) * scale, targetH - (pad + (x - minY) * scale)];
+      const mainScreen = mainPts.map(toScreen);
+      const stubs = [];
+      const seenLabels = new Set();
+
+      // 1. Parse manual lines from neighborsInput if present
+      const raw = (document.getElementById("neighborsInput")?.value || "").trim();
+      if (raw) {
+        raw.split(/\r?\n/).forEach((line, idx) => {
+          const t = line.trim();
+          if (!t) return;
+          const nums = t.match(/-?\d+(?:[.,]\d+)?/g);
+          const namePart = t.split(",")[0].trim() || `Thửa lân cận ${idx + 1}`;
+          if (nums && nums.length >= 4) {
+            const p1 = toScreen([parseFloat(nums[0]), parseFloat(nums[1])]);
+            const p2 = toScreen([parseFloat(nums[2]), parseFloat(nums[3])]);
+            const mx = (p1[0] + p2[0]) / 2, my = (p1[1] + p2[1]) / 2;
+            const dx = p2[0] - p1[0], dy = p2[1] - p1[1];
+            const len = Math.hypot(dx, dy) || 1;
+            const nx = -dy / len, ny = dx / len;
+            stubs.push({
+              x1: mx - (dx / len) * 14, y1: my - (dy / len) * 14,
+              x2: mx + (dx / len) * 14, y2: my + (dy / len) * 14,
+              tx: mx + nx * 12, ty: my + ny * 12,
+              label: `${namePart} (lân cận thửa)`
+            });
+          } else {
+            const edgeIdx = idx % mainScreen.length;
+            const a = mainScreen[edgeIdx];
+            const b = mainScreen[(edgeIdx + 1) % mainScreen.length];
+            const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+            const dx = b[0] - a[0], dy = b[1] - a[1];
+            const len = Math.hypot(dx, dy) || 1;
+            const nx = -dy / len, ny = dx / len;
+            stubs.push({
+              x1: mx, y1: my,
+              x2: mx + nx * 18, y2: my + ny * 18,
+              tx: mx + nx * 24, ty: my + ny * 24,
+              label: `${namePart} (lân cận thửa)`
+            });
+          }
+        });
+      }
+
+      // 2. Auto-detect adjacent segments from loaded Data/ layer near main parcel
+      if (stubs.length === 0 && neighborFeatures.length > 0) {
+        const cx = mainPts.reduce((s, p) => s + p[0], 0) / mainPts.length;
+        const cy = mainPts.reduce((s, p) => s + p[1], 0) / mainPts.length;
+        for (const nf of neighborFeatures) {
+          if (stubs.length >= 4) break;
+          for (let i = 0; i < nf.pts.length - 1; i++) {
+            const a = nf.pts[i], b = nf.pts[i + 1];
+            const midX = (a[0] + b[0]) / 2, midY = (a[1] + b[1]) / 2;
+            const dCenter = Math.hypot(midX - cx, midY - cy);
+            if (dCenter > 1 && dCenter < 75) {
+              const sa = toScreen(a), sb = toScreen(b);
+              const dx = sb[0] - sa[0], dy = sb[1] - sa[1];
+              const len = Math.hypot(dx, dy) || 1;
+              const nx = -dy / len, ny = dx / len;
+              const key = nf.label + "_" + i;
+              if (seenLabels.has(key)) continue;
+              seenLabels.add(key);
+              stubs.push({
+                x1: sa[0], y1: sa[1], x2: sb[0], y2: sb[1],
+                tx: (sa[0] + sb[0]) / 2 + nx * 11,
+                ty: (sa[1] + sb[1]) / 2 + ny * 11,
+                label: `${nf.label} (lân cận thửa)`
+              });
+              break;
+            }
+          }
+        }
+      }
+
+      // 3. Fallback short boundary stubs on outer edges of main parcel
+      if (stubs.length === 0 && mainScreen.length >= 3) {
+        const picks = [0, Math.floor(mainScreen.length / 2)];
+        picks.forEach((edgeIdx, k) => {
+          const a = mainScreen[edgeIdx];
+          const b = mainScreen[(edgeIdx + 1) % mainScreen.length];
+          const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+          const dx = b[0] - a[0], dy = b[1] - a[1];
+          const len = Math.hypot(dx, dy) || 1;
+          const nx = -dy / len, ny = dx / len;
+          stubs.push({
+            x1: mx, y1: my,
+            x2: mx + nx * 16, y2: my + ny * 16,
+            tx: mx + nx * 22, ty: my + ny * 22,
+            label: `Thửa ${k + 1} (lân cận thửa)`
+          });
+        });
+      }
+      return stubs;
+    }
+
     function renderDiagram(pts, edges, meta) {
       const svg = document.getElementById("diagramSvg");
       const rowCount = Array.isArray(pts) ? pts.length : 0;
@@ -696,6 +828,13 @@
       const cy = screenPts.reduce((s, p) => s + p[1], 0) / screenPts.length;
       parts.push(`<text x="${cx.toFixed(1)}" y="${(cy - 8).toFixed(1)}" text-anchor="middle" font-size="13.5" font-weight="bold" fill="#b31412">${meta.soThua || ""}</text>`);
       parts.push(`<text x="${cx.toFixed(1)}" y="${(cy + 10).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="bold" fill="#111">${fmtVn(meta.area, 1)} m²</text>`);
+
+      const stubs = buildNeighborStubs(pts, minX, maxX, minY, maxY, scale, targetH, pad);
+      stubs.forEach(st => {
+        parts.push(`<line x1="${st.x1.toFixed(1)}" y1="${st.y1.toFixed(1)}" x2="${st.x2.toFixed(1)}" y2="${st.y2.toFixed(1)}" stroke="#5f6368" stroke-width="1.6" stroke-dasharray="4,2.5" />`);
+        parts.push(`<text x="${st.tx.toFixed(1)}" y="${st.ty.toFixed(1)}" text-anchor="middle" font-size="9.5" font-style="italic" fill="#3c4043" font-family="Arial">${st.label}</text>`);
+      });
+
       svg.innerHTML = parts.join("");
     }
 
@@ -766,18 +905,30 @@
 
     function applyParcelPayload(payload) {
       if (!payload || payload.type !== "TRICH_LUC_PARCEL") return;
-      if (payload.soThua !== undefined) document.getElementById("soThua").value = payload.soThua;
-      if (payload.toBanDo !== undefined) document.getElementById("toBanDo").value = payload.toBanDo;
-      if (payload.diaChi !== undefined) document.getElementById("diaChi").value = payload.diaChi;
-      if (payload.mucDich !== undefined) document.getElementById("mucDich").value = payload.mucDich;
+      if (payload.soThua !== undefined && payload.soThua !== "") document.getElementById("soThua").value = payload.soThua;
+      if (payload.toBanDo !== undefined && payload.toBanDo !== "") document.getElementById("toBanDo").value = payload.toBanDo;
+      if (payload.diaChi !== undefined && payload.diaChi !== "") document.getElementById("diaChi").value = payload.diaChi;
+      if (payload.mucDich !== undefined && payload.mucDich !== "") document.getElementById("mucDich").value = payload.mucDich;
       if (payload.chuSuDung !== undefined) document.getElementById("chuSuDung").value = payload.chuSuDung;
-      if (payload.dtThuHoi !== undefined) document.getElementById("dtThuHoi").value = payload.dtThuHoi;
+      if (payload.dtThuHoi !== undefined && payload.dtThuHoi !== "") document.getElementById("dtThuHoi").value = payload.dtThuHoi;
       if (Array.isArray(payload.vnPts) && payload.vnPts.length >= 3) {
-        document.getElementById("coordsInput").value = payload.vnPts.map(p => `${Number(p[1]).toFixed(3)}, ${Number(p[0]).toFixed(3)}`).join("\n");
+        document.getElementById("coordsInput").value = payload.vnPts.map(p => {
+          const a = Number(p[0]), b = Number(p[1]);
+          const x = a > 900000 ? a : b;
+          const y = a > 900000 ? b : a;
+          return `${x.toFixed(3)}, ${y.toFixed(3)}`;
+        }).join("\n");
       }
       applyCoordsInput();
       document.getElementById("statusPill").textContent = "✓ Đã nhận thửa mới từ bản đồ";
     }
+
+    document.querySelectorAll(".editor-card input, .card input, #coordsInput, #neighborsInput").forEach(el => {
+      el.addEventListener("input", () => {
+        const pts = parseCoordsText(document.getElementById("coordsInput").value);
+        if (pts.length >= 3) applyCoordsInput();
+      });
+    });
 
     window.addEventListener("message", (event) => {
       applyParcelPayload(event.data);
