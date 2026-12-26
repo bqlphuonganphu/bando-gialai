@@ -1122,7 +1122,7 @@
     justify-content: center;
     align-items: center;
     gap: 4px;
-    width: 88%;
+    width: 100%;
     margin: 0 auto;
   }
 
@@ -3797,7 +3797,16 @@
         localStorage.setItem("vn2000_trich_luc_parcel_v1", JSON.stringify(payload));
       } catch (e) {}
 
-      const targetUrl = "./Trichlucthuadat.html";
+      const qs = new URLSearchParams({
+        soThua: soThua || "",
+        toBanDo: toBanDo || "",
+        diaChi: diaChi || "",
+        mucDich: mucDich || "",
+        chuSuDung: chuSuDung || "",
+        dtThuHoi: dtThuHoi || "",
+        pts: (m.vnPts || []).map(p => `${Number(p[1]).toFixed(2)},${Number(p[0]).toFixed(2)}`).join(";")
+      });
+      const targetUrl = `./Trichlucthuadat.html?${qs.toString()}`;
       const tlWin = window.open(targetUrl, "TrichLucThuadatWin");
       if (tlWin) {
         setTimeout(() => {
