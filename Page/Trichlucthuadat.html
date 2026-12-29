@@ -191,7 +191,7 @@
   .info-table tr:nth-child(odd) td { background: #fcfcfd; }
   .body-grid {
     display: grid;
-    grid-template-columns: 1.6fr 0.72fr;
+    grid-template-columns: 1.15fr 1.05fr;
     gap: 8px;
     align-items: stretch;
   }
@@ -290,7 +290,7 @@
     .sheet-title-box .main-title { font-size: 21px; }
     .info-table { margin-bottom: 9px; line-height: 1.5; }
     .info-table td { padding: 4.5px 7px; }
-    .body-grid { grid-template-columns: 1.6fr 0.72fr; gap: 6px; align-items: stretch; flex: 1 1 auto; }
+    .body-grid { grid-template-columns: 1.15fr 1.05fr; gap: 6px; align-items: stretch; flex: 1 1 auto; }
     .box-panel { height: 100%; min-height: 152mm; max-height: 160mm; }
     #diagramSvg { flex: 1 1 auto; min-height: 116mm; max-height: 126mm; height: 100%; }
     .coord-table { font-size: 10px; }
@@ -484,7 +484,7 @@
         </tr>
         <tr>
           <td style="width:45%;"><b>3. Diện tích đo đạc thực tế:</b> <span id="outArea">0,00</span> m²</td>
-          <td style="width:55%;"><b>Mục đích sử dụng đất:</b> <span id="outMucDich">LUC</span></td>
+          <td style="width:55%;"><b>Mục đích sử dụng đất:</b> <span id="outMucDich">LUC</span> &nbsp;|&nbsp; <b>Chu vi:</b> <span id="outPerim">0,00</span> m</td>
         </tr>
         <tr>
           <td colspan="2"><b>4. Tên người sử dụng đất:</b> <span id="outChu"></span></td>
@@ -511,10 +511,10 @@
           <div class="box-title">8. TỌA ĐỘ VÀ CHIỀU DÀI CẠNH THỬA</div>
           <table class="coord-table" id="page1CoordTable">
             <colgroup>
-              <col style="width:16%;">
+              <col style="width:12%;">
+              <col style="width:33%;">
+              <col style="width:33%;">
               <col style="width:22%;">
-              <col style="width:22%;">
-              <col style="width:20%;">
             </colgroup>
             <thead>
               <tr>
@@ -764,8 +764,8 @@
         mucDich: document.getElementById("mucDich").value,
         chu: document.getElementById("chuSuDung").value,
         thuHoi: document.getElementById("dtThuHoi").value,
-        trongGcn: document.getElementById("dtTrongGcn").value.trim(),
-        ngoaiGcn: document.getElementById("dtNgoaiGcn").value.trim(),
+        trongGcn: document.getElementById("dtTrongGcn").value || "............",
+        ngoaiGcn: document.getElementById("dtNgoaiGcn").value || "............",
         giapRanh: document.getElementById("giapRanh").value || "Giáp đường / thửa lân cận",
         area, perim
       };
@@ -782,21 +782,8 @@
       document.getElementById("outMucDich").textContent = meta.mucDich;
       document.getElementById("outThuHoi").textContent = meta.thuHoi;
       document.getElementById("outThuHoiNote").textContent = meta.thuHoi;
-      const setBlankOrVal = (id, val, dots = "..................") => {
-        const el = document.getElementById(id);
-        if (!el) return;
-        const t = String(val ?? "").trim();
-        el.textContent = t ? t : dots;
-      };
-      setBlankOrVal("outTrongGcn", meta.trongGcn, "............");
-      setBlankOrVal("outNgoaiGcn", meta.ngoaiGcn, "............");
-      setBlankOrVal("outMucDich", meta.mucDich, "..................");
-      setBlankOrVal("outSoThua", meta.soThua, "..........");
-      setBlankOrVal("outThua5", meta.soThua, "..........");
-      setBlankOrVal("outTo", meta.toBanDo, "......");
-      setBlankOrVal("outTo5", meta.toBanDo, "......");
-      setBlankOrVal("outThuHoi", meta.thuHoi, "......");
-      setBlankOrVal("outThuHoiNote", meta.thuHoi, "......");
+      document.getElementById("outTrongGcn").textContent = meta.trongGcn;
+      document.getElementById("outNgoaiGcn").textContent = meta.ngoaiGcn;
       document.getElementById("outGiapRanh").textContent = meta.giapRanh;
 
       const page1MaxRows = 22;
