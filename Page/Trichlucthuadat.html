@@ -191,7 +191,7 @@
   .info-table tr:nth-child(odd) td { background: #fcfcfd; }
   .body-grid {
     display: grid;
-    grid-template-columns: 1.15fr 1.05fr;
+    grid-template-columns: 1.25fr 0.95fr;
     gap: 8px;
     align-items: stretch;
   }
@@ -223,9 +223,8 @@
     width: 100%;
     height: 100%;
     border-collapse: collapse;
-    font-size: 10.5px;
+    font-size: 12px;
     font-family: Consolas, Monaco, monospace;
-    table-layout: fixed;
   }
   .coord-table tbody tr.blank-row td {
     height: 22px;
@@ -233,8 +232,7 @@
   }
   .coord-table th, .coord-table td {
     border: 1px solid var(--border);
-    padding: 2px 4px;
-    white-space: nowrap;
+    padding: 2.5px 4px;
   }
   .coord-table th {
     background: #f1f3f4;
@@ -290,7 +288,7 @@
     .sheet-title-box .main-title { font-size: 21px; }
     .info-table { margin-bottom: 9px; line-height: 1.5; }
     .info-table td { padding: 4.5px 7px; }
-    .body-grid { grid-template-columns: 1.15fr 1.05fr; gap: 6px; align-items: stretch; flex: 1 1 auto; }
+    .body-grid { grid-template-columns: 1.25fr 0.95fr; gap: 6px; align-items: stretch; flex: 1 1 auto; }
     .box-panel { height: 100%; min-height: 152mm; max-height: 160mm; }
     #diagramSvg { flex: 1 1 auto; min-height: 116mm; max-height: 126mm; height: 100%; }
     .coord-table { font-size: 10px; }
@@ -353,23 +351,6 @@
     .coord-two-col-grid .coord-table td { padding: 1.2px 3px; }
   }
 
-  .coord-two-col-grid .coord-table {
-    table-layout: auto;
-    font-size: 11px;
-    height: auto;
-  }
-  .coord-page-sheet {
-    display: flex;
-    flex-direction: column;
-    min-height: 274mm;
-  }
-  .coord-two-col-grid {
-    flex: 1 1 auto;
-    height: 100%;
-  }
-  .coord-two-col-grid .coord-table {
-    height: 100%;
-  }
 </style>
 </head>
 <body>
@@ -509,18 +490,12 @@
         </div>
         <div class="box-panel">
           <div class="box-title">8. TỌA ĐỘ VÀ CHIỀU DÀI CẠNH THỬA</div>
-          <table class="coord-table" id="page1CoordTable">
-            <colgroup>
-              <col style="width:12%;">
-              <col style="width:33%;">
-              <col style="width:33%;">
-              <col style="width:22%;">
-            </colgroup>
+          <table class="coord-table">
             <thead>
               <tr>
                 <th>Điểm</th>
-                <th>X</th>
-                <th>Y</th>
+                <th>X (Bắc)</th>
+                <th>Y (Đông)</th>
                 <th>Cạnh (m)</th>
               </tr>
             </thead>
@@ -786,8 +761,8 @@
       document.getElementById("outNgoaiGcn").textContent = meta.ngoaiGcn;
       document.getElementById("outGiapRanh").textContent = meta.giapRanh;
 
-      const page1MaxRows = 22;
-      const minRows = 22;
+      const page1MaxRows = 16;
+      const minRows = 16;
       const page1Pts = pts.slice(0, page1MaxRows);
       const dataRowsHtml = page1Pts.map(([x, y], idx) =>
         `<tr><td style="text-align:center;">${idx + 1}</td><td style="text-align:right;">${fmtVn(x, 2)}</td><td style="text-align:right;">${fmtVn(y, 2)}</td><td style="text-align:right;">${fmtVn(edges[idx], 2)}</td></tr>`
@@ -814,35 +789,21 @@
             const rightSlice = pageSlice.slice(rowsPerCol);
 
             const buildSubTable = (slice, offsetIdx) =>
-              `<table class="coord-table"><colgroup><col style="width:13%;"><col style="width:32%;"><col style="width:32%;"><col style="width:23%;"></colgroup><thead><tr><th>Điểm</th><th>X</th><th>Y</th><th>Cạnh (m)</th></tr></thead><tbody>` +
+              `<table class="coord-table"><thead><tr><th>Điểm</th><th>X</th><th>Y</th><th>Cạnh (m)</th></tr></thead><tbody>` +
               slice.map(([x, y], k) => {
                 const absIdx = page1MaxRows + pStart + offsetIdx + k;
                 return `<tr><td style="text-align:center;">${absIdx + 1}</td><td style="text-align:right;">${fmtVn(x, 2)}</td><td style="text-align:right;">${fmtVn(y, 2)}</td><td style="text-align:right;">${fmtVn(edges[absIdx] || 0, 2)}</td></tr>`;
               }).join("") +
               `</tbody></table>`;
 
-            const padSubRows = (rows, targetCount) => {
-              const out = rows.slice();
-              while (out.length < targetCount) {
-                out.push(`<tr class="blank-row"><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>`);
-              }
-              return out;
-            };
-            const buildFullSubTable = (slice, offsetIdx) => {
-              const rows = slice.map(([x, y], k) => {
-                const absIdx = page1MaxRows + pStart + offsetIdx + k;
-                return `<tr><td style="text-align:center;">${absIdx + 1}</td><td style="text-align:right;">${fmtVn(x, 2)}</td><td style="text-align:right;">${fmtVn(y, 2)}</td><td style="text-align:right;">${fmtVn(edges[absIdx] || 0, 2)}</td></tr>`;
-              });
-              const padded = padSubRows(rows, rowsPerCol);
-              return `<table class="coord-table"><thead><tr><th>Điểm</th><th>X</th><th>Y</th><th>Cạnh (m)</th></tr></thead><tbody>${padded.join("")}</tbody></table>`;
-            };
-            const leftHtml = buildFullSubTable(leftSlice, 0);
-            const rightHtml = buildFullSubTable(rightSlice, leftSlice.length);
+            const rightHtml = rightSlice.length
+              ? buildSubTable(rightSlice, leftSlice.length)
+              : `<table class="coord-table"><thead><tr><th>Điểm</th><th>X</th><th>Y</th><th>Cạnh (m)</th></tr></thead><tbody><tr class="blank-row"><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr></tbody></table>`;
 
             pagesHtml.push(
               `<section class="coord-page-sheet">` +
               `<div class="coord-page-title">PHỤ LỤC TỌA ĐỘ VÀ CHIỀU DÀI CẠNH THỬA (TRANG ${pageNum})</div>` +
-              `<div class="coord-two-col-grid">${leftHtml}${rightHtml}</div>` +
+              `<div class="coord-two-col-grid">${buildSubTable(leftSlice, 0)}${rightHtml}</div>` +
               `</section>`
             );
           }
