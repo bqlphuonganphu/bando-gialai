@@ -57,7 +57,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 700;
     color: #93c5fd;
     white-space: nowrap;
@@ -66,9 +66,9 @@
   }
 
   .badge {
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
-    padding: 2px 7px;
+    padding: 2px 8px;
     border-radius: 999px;
     background: rgba(37, 99, 235, 0.22);
     border: 1px solid rgba(147, 197, 253, 0.35);
@@ -85,9 +85,9 @@
     border: 1px solid var(--border);
     background: var(--panel);
     color: var(--text);
-    padding: 6px 10px;
+    padding: 6px 11px;
     border-radius: 7px;
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 600;
     cursor: pointer;
   }
@@ -109,7 +109,7 @@
   .msg-row {
     display: flex;
     flex-direction: column;
-    max-width: min(88%, 820px);
+    max-width: min(88%, 840px);
     gap: 4px;
   }
 
@@ -124,10 +124,10 @@
   }
 
   .msg-bubble {
-    padding: 10px 13px;
+    padding: 11px 14px;
     border-radius: 12px;
-    font-size: 13.5px;
-    line-height: 1.5;
+    font-size: 15px;
+    line-height: 1.55;
     white-space: pre-wrap;
     word-break: break-word;
   }
@@ -149,7 +149,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--muted);
     padding: 0 4px;
   }
@@ -158,32 +158,38 @@
     border: none;
     background: transparent;
     color: #93c5fd;
-    font-size: 11px;
+    font-size: 12px;
     cursor: pointer;
     padding: 0;
   }
 
+  /* Thu gọn thanh nhập & nút gửi, chừa khoảng trống bên phải tránh nút nổi của Google Sites */
   .composer {
     display: flex;
-    gap: 8px;
-    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    align-items: center;
+    gap: 6px;
+    padding: 8px 64px 8px 10px;
+    padding-right: calc(64px + env(safe-area-inset-right));
+    padding-bottom: calc(8px + env(safe-area-inset-bottom));
     background: var(--panel-2);
     border-top: 1px solid var(--border);
     flex-shrink: 0;
   }
 
   .composer textarea {
-    flex: 1;
+    flex: 1 1 auto;
+    min-width: 0;
     resize: none;
-    min-height: 44px;
-    max-height: 140px;
-    border-radius: 10px;
+    height: 42px;
+    min-height: 42px;
+    max-height: 104px;
+    border-radius: 9px;
     border: 1px solid var(--border);
     background: var(--bg);
     color: var(--text);
-    padding: 10px 12px;
-    font-size: 13.5px;
-    line-height: 1.4;
+    padding: 9px 11px;
+    font-size: 15px;
+    line-height: 1.35;
     outline: none;
   }
 
@@ -192,15 +198,18 @@
   }
 
   .send-btn {
+    flex: 0 0 auto;
     border: none;
-    border-radius: 10px;
+    border-radius: 9px;
     background: var(--accent);
     color: #ffffff;
-    padding: 0 18px;
-    font-size: 13.5px;
+    padding: 0 13px;
+    height: 42px;
+    min-height: 42px;
+    font-size: 14.5px;
     font-weight: 700;
     cursor: pointer;
-    min-height: 44px;
+    white-space: nowrap;
   }
 
   .send-btn:hover {
@@ -234,22 +243,25 @@
   }
 
   .lock-card h2 {
-    font-size: 16px;
+    font-size: 17px;
     margin-bottom: 8px;
     color: #fca5a5;
   }
 
   .lock-card p {
-    font-size: 13px;
+    font-size: 14px;
     color: var(--muted);
     line-height: 1.5;
   }
 
   @media (max-width: 480px) {
     .topbar { padding: 8px 10px; }
-    .brand { font-size: 13px; }
+    .brand { font-size: 14px; }
     .messages { padding: 10px; }
     .msg-row { max-width: 94%; }
+    .msg-bubble, .composer textarea { font-size: 14.5px; }
+    .composer { padding: 7px 56px 7px 8px; gap: 5px; }
+    .send-btn { padding: 0 11px; font-size: 14px; }
   }
 </style>
 </head>
@@ -277,7 +289,7 @@
     <form class="composer" id="chatForm">
       <textarea
         id="promptInput"
-        placeholder="Nhập câu hỏi cho Gemini... (Enter gửi, Shift+Enter xuống dòng)"
+        placeholder="Nhập câu hỏi... (Enter gửi)"
         rows="1"
       ></textarea>
       <button type="submit" class="send-btn" id="sendBtn">Gửi</button>
@@ -335,7 +347,7 @@
 
     function autoResizeTextarea() {
       inputEl.style.height = "auto";
-      inputEl.style.height = Math.min(inputEl.scrollHeight, 140) + "px";
+      inputEl.style.height = Math.min(inputEl.scrollHeight, 104) + "px";
     }
 
     function renderMessages() {
