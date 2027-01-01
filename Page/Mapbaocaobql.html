@@ -4689,6 +4689,36 @@
       return true;
     }
 
+    const MAX_CAD_UPLOAD_BYTES = 200 * 1024 * 1024; // 200 MB / file CAD
+
+    function uploadCadFormDataWithProgress(formData, fileName, onProgress) {
+      return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", CAD_API_URL, true);
+        xhr.timeout = 240000;
+
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable && typeof onProgress === "function") {
+            onProgress(e.loaded, e.total);
+          }
+        };
+
+        xhr.onload = () => {
+          let data = {};
+          try { data = JSON.parse(xhr.responseText || "{}"); } catch (_) {}
+          if (xhr.status >= 200 && xhr.status < 300) {
+            resolve(data);
+          } else {
+            reject(new Error(data.detail || data.error || `Lỗi máy chủ (${xhr.status}) khi đọc "${fileName}".`));
+          }
+        };
+
+        xhr.onerror = () => reject(new Error("Không kết nối được máy chủ CAD (kiểm tra Render hoặc CORS)."));
+        xhr.ontimeout = () => reject(new Error("Quá thời gian xử lý file CAD (240 giây)."));
+        xhr.send(formData);
+      });
+    }
+
     async function processCadViaBackend(file) {
       if (!CAD_API_URL) {
         alert(
@@ -4699,36 +4729,64 @@
         return;
       }
 
-      setLoading(true, `⏳ Đang chuyển đổi "${file.name}"...`, "Đang gửi lên máy chủ GDAL xử lý VN-2000...");
+      if (file.size > MAX_CAD_UPLOAD_BYTES) {
+        alert(`File "${file.name}" vượt quá giới hạn 200 MB.`);
+        return;
+      }
+
+      const lower = file.name.toLowerCase();
+      let isOleHeader = false;
+      try {
+        const head = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+        isOleHeader = head[0] === 0xd0 && head[1] === 0xcf && head[2] === 0x11 && head[3] === 0xe0;
+      } catch (_) {}
+
+      setLoading(
+        true,
+        `⏳ Đang tải "${file.name}" (0%)...`,
+        isOleHeader && lower.endsWith(".dgn")
+          ? "Phát hiện cấu trúc DGN V8 — đang thử giải mã trên máy chủ..."
+          : "Đang gửi qua multipart/form-data tới Render..."
+      );
       await yieldUI();
 
       try {
         const formData = new FormData();
-        formData.append("file", file);
+        formData.append("file", file, file.name);
 
-        const res = await fetch(CAD_API_URL, {
-          method: "POST",
-          body: formData
+        const geojson = await uploadCadFormDataWithProgress(formData, file.name, (loaded, total) => {
+          const pct = Math.min(100, Math.round((loaded / total) * 100));
+          const mbLoaded = (loaded / (1024 * 1024)).toFixed(1);
+          const mbTotal = (total / (1024 * 1024)).toFixed(1);
+          setLoading(
+            true,
+            pct < 100 ? `Đang tải "${file.name}" (${pct}%)...` : `Đang chuyển đổi "${file.name}"...`,
+            pct < 100 ? `${mbLoaded} / ${mbTotal} MB` : "Máy chủ GDAL / dwg2dxf đang xử lý VN-2000 Gia Lai"
+          );
         });
 
-        if (!res.ok) {
-          const err = await res.json().catch(() => ({}));
-          throw new Error(err.detail || `Lỗi máy chủ (${res.status})`);
-        }
-
-        const geojson = await res.json();
-        if (!geojson.features || geojson.features.length === 0) {
+        if (!geojson || !Array.isArray(geojson.features) || geojson.features.length === 0) {
           alert(`File "${file.name}" không có đối tượng tọa độ hợp lệ.`);
           return;
         }
         const ok = loadCadGeoJsonData(file.name, geojson, false, true);
         if (ok) {
-          await saveImportedFileToDB(file.name, '.cadgeojson', JSON.stringify(geojson));
+          const serialized = JSON.stringify(geojson);
+          if (serialized.length <= 35 * 1024 * 1024) {
+            await saveImportedFileToDB(file.name, '.cadgeojson', serialized);
+          } else {
+            showSaveStatus("File CAD lớn chỉ hiển thị phiên này (không lưu cache để tránh đầy bộ nhớ).", "warn", 4500);
+          }
           saveAppState();
         }
       } catch (err) {
         console.error(err);
-        alert(`Không thể mở "${file.name}":\n${err.message}`);
+        const extraHint = lower.endsWith(".dwg")
+          ? "\n\n👉 Nếu Render báo thiếu dwg2dxf, hãy Save As sang .DXF để mở trực tiếp."
+          : (lower.endsWith(".dgn")
+              ? "\n\n👉 GDAL hỗ trợ tốt DGN V7; nếu là DGN V8 bị từ chối, hãy Save As sang DGN V7 hoặc DXF."
+              : "");
+        alert(`Không thể mở "${file.name}":\n${err.message}${extraHint}`);
       } finally {
         setLoading(false);
       }
@@ -4747,6 +4805,20 @@
       const [lng, lat] = proj4(VN2000_GIALAI, 'EPSG:4326', [easting, northing]);
       if (isNaN(lng) || isNaN(lat) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
       return [lng, lat];
+    }
+
+    function cleanDxfText(raw) {
+      if (!raw) return "";
+      return String(raw)
+        .replace(/\\P/gi, "\n")
+        .replace(/\\~/g, " ")
+        .replace(/\{[^;{}]*;([^{}]+)\}/g, "$1")
+        .replace(/\\[A-Za-z0-9]+;/g, "")
+        .replace(/%%c/gi, "Ø")
+        .replace(/%%d/gi, "°")
+        .replace(/%%p/gi, "±")
+        .replace(/[{}]/g, "")
+        .trim();
     }
 
     async function processDxfFile(fileName, dxfText, silentRestore = false, autoOpenPanel = !silentRestore) {
@@ -4889,21 +4961,29 @@
                 });
               }
             }
-          } else if (type === 'POINT' || type === 'TEXT' || type === 'MTEXT') {
-            let px, py, txt = '';
+          } else if (type === 'POINT' || type === 'TEXT' || type === 'MTEXT' || type === 'ATTRIB') {
+            let px, py, txt = '', extTxt = '';
             while (i < lines.length - 1 && lines[i].trim() !== '0') {
               const c = lines[i].trim(), v = lines[i + 1].trim();
               i += 2;
               if (c === '8') layer = v;
               else if (c === '10') px = parseFloat(v);
               else if (c === '20') py = parseFloat(v);
-              else if (c === '1') txt = v;
+              else if (c === '3') extTxt += v;
+              else if (c === '1') txt += v;
             }
             const p = cadPointToWgs84(px, py);
+            const cleaned = cleanDxfText(extTxt + txt);
+            const isTextEnt = (type !== 'POINT') && !!cleaned;
             if (p) {
               addFeat(layer, {
                 type: 'Feature',
-                properties: { name: txt || `Điểm (${layer})`, description: `Layer: ${layer}` },
+                properties: {
+                  name: cleaned || `Điểm (${layer})`,
+                  description: `Layer: ${layer}`,
+                  _isText: isTextEnt,
+                  _textLabel: cleaned
+                },
                 geometry: { type: 'Point', coordinates: p }
               });
             }
@@ -5133,6 +5213,18 @@
         renderer: targetRenderer,
         pointToLayer: function (feature, latlng) {
           const props = feature.properties || {};
+          if (props._isText && props._textLabel) {
+            return L.marker(latlng, {
+              pane: targetPane,
+              icon: L.divIcon({
+                className: '',
+                html: `<div style="font-size:11px;font-weight:700;color:#ffffff;text-shadow:0 1px 3px rgba(0,0,0,0.95),0 0 5px rgba(0,0,0,0.85);white-space:nowrap;transform:translate(-50%,-50%);pointer-events:auto;">${escapeHtml(props._textLabel)}</div>`,
+                iconSize: [0, 0],
+                iconAnchor: [0, 0]
+              }),
+              opacity: currentOpacity
+            });
+          }
           if (props._iconBlobUrl) {
             const icon = L.icon({
               iconUrl: props._iconBlobUrl,
