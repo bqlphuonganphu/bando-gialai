@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Trợ lý Gemini — Gia Lai</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --panel: #111827;
+    --panel-2: #1e293b;
+    --border: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --user-bg: #1d4ed8;
+    --bot-bg: #172033;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: Arial, Helvetica, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+  }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 14px;
+    background: var(--panel-2);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 700;
+    color: #93c5fd;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(37, 99, 235, 0.22);
+    border: 1px solid rgba(147, 197, 253, 0.35);
+    color: #bfdbfe;
+  }
+
+  .actions {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .btn {
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    padding: 6px 10px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .btn:hover {
+    background: #273549;
+  }
+
+  .messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    scroll-behavior: smooth;
+  }
+
+  .msg-row {
+    display: flex;
+    flex-direction: column;
+    max-width: min(88%, 820px);
+    gap: 4px;
+  }
+
+  .msg-row.user {
+    align-self: flex-end;
+    align-items: flex-end;
+  }
+
+  .msg-row.bot {
+    align-self: flex-start;
+    align-items: flex-start;
+  }
+
+  .msg-bubble {
+    padding: 10px 13px;
+    border-radius: 12px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .msg-row.user .msg-bubble {
+    background: var(--user-bg);
+    color: #ffffff;
+    border-bottom-right-radius: 4px;
+  }
+
+  .msg-row.bot .msg-bubble {
+    background: var(--bot-bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-bottom-left-radius: 4px;
+  }
+
+  .msg-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--muted);
+    padding: 0 4px;
+  }
+
+  .copy-btn {
+    border: none;
+    background: transparent;
+    color: #93c5fd;
+    font-size: 11px;
+    cursor: pointer;
+    padding: 0;
+  }
+
+  .composer {
+    display: flex;
+    gap: 8px;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    background: var(--panel-2);
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .composer textarea {
+    flex: 1;
+    resize: none;
+    min-height: 44px;
+    max-height: 140px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    padding: 10px 12px;
+    font-size: 13.5px;
+    line-height: 1.4;
+    outline: none;
+  }
+
+  .composer textarea:focus {
+    border-color: #60a5fa;
+  }
+
+  .send-btn {
+    border: none;
+    border-radius: 10px;
+    background: var(--accent);
+    color: #ffffff;
+    padding: 0 18px;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+    min-height: 44px;
+  }
+
+  .send-btn:hover {
+    background: var(--accent-hover);
+  }
+
+  .send-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .lock-screen {
+    display: none;
+    height: 100%;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    text-align: center;
+  }
+
+  .lock-screen.show {
+    display: flex;
+  }
+
+  .lock-card {
+    max-width: 420px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+
+  .lock-card h2 {
+    font-size: 16px;
+    margin-bottom: 8px;
+    color: #fca5a5;
+  }
+
+  .lock-card p {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+
+  @media (max-width: 480px) {
+    .topbar { padding: 8px 10px; }
+    .brand { font-size: 13px; }
+    .messages { padding: 10px; }
+    .msg-row { max-width: 94%; }
+  }
+</style>
+</head>
+<body>
+  <div class="lock-screen" id="lockScreen">
+    <div class="lock-card">
+      <h2>🔒 Truy cập bị từ chối</h2>
+      <p>Vui lòng mở giao diện Gemini qua khung nhúng Google Sites hoặc kèm tham số khóa hợp lệ.</p>
+    </div>
+  </div>
+
+  <div class="app" id="appRoot">
+    <header class="topbar">
+      <div class="brand">
+        <span>✨ Gemini Chat</span>
+        <span class="badge" id="statusBadge">Sẵn sàng</span>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn" id="clearBtn" title="Xóa lịch sử chat">Xóa</button>
+      </div>
+    </header>
+
+    <main class="messages" id="messages"></main>
+
+    <form class="composer" id="chatForm">
+      <textarea
+        id="promptInput"
+        placeholder="Nhập câu hỏi cho Gemini... (Enter gửi, Shift+Enter xuống dòng)"
+        rows="1"
+      ></textarea>
+      <button type="submit" class="send-btn" id="sendBtn">Gửi</button>
+    </form>
+  </div>
+
+  <script>
+    // =========================================================
+    // CẤU HÌNH KẾT NỐI & BẢO MẬT
+    // =========================================================
+    const SECRET_KEY = "GL2026";
+    const GEMINI_PROXY_URL = ""; // VD: "https://your-worker.workers.dev/api/gemini"
+    const STORAGE_KEY = "gialai_gemini_chat_v1";
+
+    (function guardAccess() {
+      const params = new URLSearchParams(window.location.search);
+      const isInIframe = window.self !== window.top;
+      const key = params.get("key");
+      let ok = isInIframe || key === SECRET_KEY;
+      try {
+        if (!ok && sessionStorage.getItem("vn2000_auth") === SECRET_KEY) ok = true;
+        if (ok && key === SECRET_KEY) sessionStorage.setItem("vn2000_auth", SECRET_KEY);
+      } catch (e) {}
+
+      if (!ok) {
+        document.getElementById("lockScreen").classList.add("show");
+        document.getElementById("appRoot").style.display = "none";
+      }
+    })();
+
+    const messagesEl = document.getElementById("messages");
+    const formEl = document.getElementById("chatForm");
+    const inputEl = document.getElementById("promptInput");
+    const sendBtn = document.getElementById("sendBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const statusBadge = document.getElementById("statusBadge");
+
+    let history = [];
+
+    function loadHistory() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) history = parsed.slice(-30);
+        }
+      } catch (e) {}
+    }
+
+    function saveHistory() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(history.slice(-30)));
+      } catch (e) {}
+    }
+
+    function autoResizeTextarea() {
+      inputEl.style.height = "auto";
+      inputEl.style.height = Math.min(inputEl.scrollHeight, 140) + "px";
+    }
+
+    function renderMessages() {
+      messagesEl.innerHTML = "";
+      if (history.length === 0) {
+        addMessageDOM("bot", "Xin chào! Hãy nhập nội dung cần trao đổi với Gemini ngay tại đây.", false);
+        return;
+      }
+      history.forEach(item => addMessageDOM(item.role, item.text, true));
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function addMessageDOM(role, text, showCopy = true) {
+      const row = document.createElement("div");
+      row.className = "msg-row " + (role === "user" ? "user" : "bot");
+
+      const bubble = document.createElement("div");
+      bubble.className = "msg-bubble";
+      bubble.textContent = text;
+      row.appendChild(bubble);
+
+      if (showCopy) {
+        const meta = document.createElement("div");
+        meta.className = "msg-meta";
+        const label = document.createElement("span");
+        label.textContent = role === "user" ? "Bạn" : "Gemini";
+        meta.appendChild(label);
+
+        const copyBtn = document.createElement("button");
+        copyBtn.type = "button";
+        copyBtn.className = "copy-btn";
+        copyBtn.textContent = "Sao chép";
+        copyBtn.addEventListener("click", () => {
+          navigator.clipboard?.writeText(text).then(() => {
+            copyBtn.textContent = "Đã chép";
+            setTimeout(() => { copyBtn.textContent = "Sao chép"; }, 1200);
+          });
+        });
+        meta.appendChild(copyBtn);
+        row.appendChild(meta);
+      }
+
+      messagesEl.appendChild(row);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+      return bubble;
+    }
+
+    async function sendPrompt(text) {
+      const clean = text.trim();
+      if (!clean) return;
+
+      history.push({ role: "user", text: clean });
+      saveHistory();
+      addMessageDOM("user", clean, true);
+
+      inputEl.value = "";
+      autoResizeTextarea();
+      sendBtn.disabled = true;
+      statusBadge.textContent = "Đang trả lời...";
+
+      const pendingBubble = addMessageDOM("bot", "⏳ Đang xử lý...", false);
+
+      try {
+        if (!GEMINI_PROXY_URL) {
+          throw new Error(
+            "Chưa cấu hình GEMINI_PROXY_URL trong Page/GeminiChat.html. " +
+            "Hãy trỏ tới Cloudflare Worker / backend có gắn GEMINI_API_KEY."
+          );
+        }
+
+        const res = await fetch(GEMINI_PROXY_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: clean,
+            history: history.slice(-12)
+          })
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+
+        const reply = String(data.reply || data.text || "(Không có phản hồi)");
+        pendingBubble.textContent = reply;
+        history.push({ role: "model", text: reply });
+        saveHistory();
+        statusBadge.textContent = "Sẵn sàng";
+      } catch (err) {
+        pendingBubble.textContent = "⚠️ " + err.message;
+        statusBadge.textContent = "Cần cấu hình";
+      } finally {
+        sendBtn.disabled = false;
+        inputEl.focus();
+      }
+    }
+
+    formEl.addEventListener("submit", (e) => {
+      e.preventDefault();
+      sendPrompt(inputEl.value);
+    });
+
+    inputEl.addEventListener("input", autoResizeTextarea);
+
+    inputEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendPrompt(inputEl.value);
+      }
+    });
+
+    clearBtn.addEventListener("click", () => {
+      history = [];
+      saveHistory();
+      renderMessages();
+    });
+
+    loadHistory();
+    renderMessages();
+  </script>
+</body>
+</html>
