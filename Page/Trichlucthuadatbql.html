@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trích lục thu hồi đất &amp; Bản đồ nguồn Data — VN-2000 Gia Lai</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/togeojson/0.16.0/togeojson.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.2/proj4.js"></script>
+<style>
+  :root {
+    --primary: #1a73e8;
+    --border: #333333;
+    --bg: #eef1f5;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Times New Roman", Times, serif;
+    background: var(--bg);
+    color: #111;
+  }
+  .toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 200;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    padding: 8px 12px;
+    background: #ffffff;
+    border-bottom: 1px solid #dadce0;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 12.5px;
+  }
+  .toolbar select, .toolbar button {
+    border: 1px solid #dadce0;
+    background: #f8f9fa;
+    color: #202124;
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-weight: 600;
+    cursor: pointer;
+    font-size: 12px;
+  }
+  .toolbar button.primary {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+  }
+  .toolbar button.active {
+    background: #e8f0fe;
+    color: var(--primary);
+    border-color: var(--primary);
+  }
+  .status-pill {
+    margin-left: auto;
+    font-size: 12px;
+    color: #188038;
+    font-weight: 600;
+  }
+  .workspace {
+    display: grid;
+    grid-template-columns: 390px 1fr;
+    gap: 12px;
+    padding: 12px;
+    max-width: 1560px;
+    margin: 0 auto;
+  }
+  .left-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: calc(100vh - 66px);
+    overflow-y: auto;
+  }
+  .card {
+    background: #fff;
+    border: 1px solid #dadce0;
+    border-radius: 8px;
+    padding: 10px;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 12px;
+  }
+  .card h3 {
+    margin: 0 0 6px;
+    font-size: 12.5px;
+    color: var(--primary);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  #mapPicker {
+    width: 100%;
+    height: 290px;
+    border-radius: 6px;
+    border: 1px solid #dadce0;
+    z-index: 1;
+  }
+  .field-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .field.full { grid-column: 1 / -1; }
+  .field label {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: #3c4043;
+  }
+  .field input, .field textarea {
+    border: 1px solid #dadce0;
+    border-radius: 5px;
+    padding: 5px 7px;
+    font-size: 12px;
+    font-family: Consolas, Monaco, monospace;
+  }
+  .field textarea {
+    min-height: 92px;
+    resize: vertical;
+  }
+  .sheet-wrap {
+    background: #fff;
+    width: min(100%, 210mm);
+    min-height: auto;
+    height: auto;
+    margin: 0 auto;
+    padding: 10mm 12mm;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.12);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .sheet-header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    margin-bottom: 6px;
+  }
+  .sheet-title-box {
+    text-align: center;
+    font-weight: bold;
+  }
+  .sheet-title-box .main-title {
+    font-size: 26px;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+  }
+  .sheet-qd-sub {
+    font-size: 12px;
+    margin-top: 2px;
+  }
+  .project-line {
+    text-align: center;
+    font-weight: bold;
+    font-size: 12px;
+    line-height: 1.45;
+    margin: 6px 0 8px;
+  }
+  .meta-bar {
+    display: flex;
+    justify-content: center;
+    text-align: center;
+    font-weight: bold;
+    border: none;
+    padding: 4px 8px;
+    margin-bottom: 8px;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .info-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 11px;
+    line-height: 1.55;
+  }
+  .info-table td {
+    border: 1px solid var(--border);
+    padding: 5.5px 8px;
+    vertical-align: top;
+  }
+  .info-table tr:nth-child(odd) td { background: #fcfcfd; }
+  .body-grid {
+    display: grid;
+    grid-template-columns: 1.25fr 0.95fr;
+    gap: 8px;
+    align-items: stretch;
+  }
+  .box-panel {
+    border: 1px solid var(--border);
+    padding: 5px;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 520px;
+    max-height: 560px;
+  }
+  .box-title {
+    font-weight: bold;
+    font-size: 11px;
+    margin-bottom: 4px;
+    text-align: center;
+  }
+  #diagramSvg {
+    width: 100%;
+    flex: 1 1 auto;
+    min-height: 360px;
+    max-height: 460px;
+    height: 100%;
+    border: 1px solid #999;
+    background: #fff;
+  }
+  .coord-table {
+    width: 100%;
+    height: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    font-family: Consolas, Monaco, monospace;
+  }
+  .coord-table tbody tr.blank-row td {
+    height: 22px;
+    color: transparent;
+  }
+  .coord-table th, .coord-table td {
+    border: 1px solid var(--border);
+    padding: 2.5px 4px;
+  }
+  .coord-table th {
+    background: #f1f3f4;
+    font-family: "Times New Roman", serif;
+    text-align: center;
+  }
+  .note-box {
+    border: 1px solid var(--border);
+    border-top: none;
+    padding: 5px 7px;
+    font-size: 11px;
+  }
+  .signs-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin-top: 14px;
+    text-align: center;
+    font-size: 13px;
+  }
+  .signs-grid .role { font-weight: bold; }
+  .signs-grid .date { font-style: italic; margin-bottom: 2px; line-height: 1.15; }
+  .signs-grid .role { line-height: 1.2; }
+  .coord-table tr, .info-table tr, .signs-grid { break-inside: avoid; page-break-inside: avoid; }
+  .hint-txt {
+    font-size: 10.5px;
+    color: #5f6368;
+    margin-top: 5px;
+  }
+  @media (max-width: 1100px) {
+    .workspace { grid-template-columns: 1fr; }
+    .left-stack { max-height: none; }
+    .sheet-wrap { width: 100%; min-height: auto; padding: 12px; }
+    .body-grid { grid-template-columns: 1fr; }
+  }
+  @page {
+    size: A4 portrait;
+    margin: 8mm 10mm;
+  }
+  @media print {
+    body { background: #fff; font-size: 12px; }
+    .toolbar, .left-stack { display: none !important; }
+    .workspace { display: block; padding: 0; max-width: none; }
+    .sheet-wrap {
+      width: 100%;
+      max-width: 100%;
+      min-height: auto;
+      box-shadow: none;
+      padding: 0;
+      font-size: 12px;
+      line-height: 1.38;
+    }
+    .sheet-title-box .main-title { font-size: 21px; }
+    .info-table { margin-bottom: 9px; line-height: 1.5; }
+    .info-table td { padding: 4.5px 7px; }
+    .body-grid { grid-template-columns: 1.25fr 0.95fr; gap: 6px; align-items: stretch; flex: 1 1 auto; }
+    .box-panel { height: 100%; min-height: 152mm; max-height: 160mm; }
+    #diagramSvg { flex: 1 1 auto; min-height: 116mm; max-height: 126mm; height: 100%; }
+    .coord-table { font-size: 10px; }
+    .coord-table th, .coord-table td { padding: 1.6px 3px; }
+    .signs-grid { margin-top: 10px; gap: 4px; font-size: 11px; }
+  }
+
+  .coord-overflow-pages {
+    display: none;
+    margin-top: 14px;
+  }
+  .coord-overflow-pages.has-pages {
+    display: block;
+  }
+  .coord-page-sheet {
+    background: #fff;
+    width: min(100%, 210mm);
+    margin: 14px auto 0;
+    padding: 10mm 12mm;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.12);
+    font-size: 12.5px;
+    page-break-before: always;
+    break-before: page;
+  }
+  .coord-page-title {
+    font-weight: bold;
+    text-align: center;
+    font-size: 14px;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+  }
+  .coord-two-col-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    align-items: start;
+  }
+  @media print {
+    .sheet-wrap {
+      page-break-after: auto;
+      break-after: auto;
+    }
+    .coord-overflow-pages.has-pages {
+      display: block;
+    }
+    .coord-page-sheet {
+      width: 100%;
+      max-height: 274mm;
+      overflow: hidden;
+      margin: 0;
+      padding: 0;
+      box-shadow: none;
+      page-break-before: always;
+      break-before: page;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .coord-two-col-grid .coord-table { font-size: 9.5px; }
+    .coord-two-col-grid .coord-table th,
+    .coord-two-col-grid .coord-table td { padding: 1.2px 3px; }
+  }
+
+</style>
+</head>
+<body>
+  <div class="toolbar">
+    <select id="dataSourceSelect" title="Chọn nguồn dữ liệu từ thư mục Data/">
+      <option value="../Data/11.Quydat_NNCI_AnPhu.kmz">9. Quỹ đất 5%_AnPhu (11.Quydat_NNCI_AnPhu.kmz)</option>
+      <option value="../Data/10.Quydat_NNCI_AnPhu.kmz">Quỹ đất NNCI An Phú (10.Quydat_NNCI_AnPhu.kmz)</option>
+      <option value="../Data/BandocongPleiku.kmz">10. Quỹ đất 5%_Pleiku 2016 (BandocongPleiku.kmz)</option>
+      <option value="../Data/1.QHCHUNG_PLEIKU.kmz">1. QH chung_PLEIKU</option>
+      <option value="../Data/2.Phankhu_AnPhu.kmz">2. PK_AnPhu</option>
+      <option value="../Data/3.PKAP_du kien.kmz">3. PKAP_dự kiến</option>
+      <option value="../Data/4.PKAP_Hanh.kmz">4. PKAP_Hạnh</option>
+      <option value="../Data/5.Ranhgioi_TDP_Lang.kmz">5. Ranh giới_TDP.Làng</option>
+      <option value="../Data/6.Bandocacduan_KGDT.kmz">6. Bản đồ các dự án_KGDT</option>
+      <option value="../Data/7.Quy hoach giao thong den nam 2030 Pleiku.kml">7. QHGT đến 2030 Pleiku</option>
+      <option value="../Data/8.Ketnoigiaothong.kmz">8. Kết nối GT mới</option>
+      <option value="../Data/16.Ranh gioi cac xa phuong tinh Gia Lai.kml">11. RG xã phường tỉnh Gia Lai</option>
+    </select>
+    <button type="button" onclick="loadSelectedDataSource()">📥 Tải lớp Data</button>
+    <button type="button" id="pickBtn" class="active" onclick="togglePickMode()">🎯 Chế độ chọn thửa</button>
+    <button type="button" class="primary" onclick="window.print()">🖨️ In / Lưu PDF (A4)</button>
+    <button type="button" onclick="applyCoordsInput()">📐 Cập nhật sơ đồ</button>
+    <button type="button" onclick="copyReportText()">📋 Sao chép</button>
+    <span class="status-pill" id="statusPill">Sẵn sàng</span>
+  </div>
+
+  <div class="workspace">
+    <div class="left-stack">
+      <section class="card">
+        <h3><span>🗺️ Chọn thửa trực tiếp từ Data/</span><span id="featCount" style="color:#5f6368;font-weight:normal;">0 đối tượng</span></h3>
+        <div id="mapPicker"></div>
+        <div class="hint-txt">Bấm vào vùng/thửa đất trên bản đồ (hoặc chọn 1 lớp khác ở thanh trên) để tự đổ tọa độ X, Y, chiều dài cạnh và diện tích vào biểu mẫu.</div>
+      </section>
+
+      <aside class="card">
+        <h3>📝 Thông tin trích lục thu hồi đất</h3>
+        <div class="field-grid">
+          <div class="field">
+            <label for="soQuyetDinh">Số QĐ / Ngày</label>
+            <input id="soQuyetDinh" value="..../QĐ-UBND ngày ..../..../2026">
+          </div>
+          <div class="field">
+            <label for="toBanDo">Tờ bản đồ số</label>
+            <input id="toBanDo" value="64">
+          </div>
+          <div class="field">
+            <label for="soThua">1. Số hiệu thửa</label>
+            <input id="soThua" value="71">
+          </div>
+          <div class="field">
+            <label for="mucDich">Mục đích SD đất</label>
+            <input id="mucDich" value="LUC">
+          </div>
+          <div class="field full">
+            <label for="duAn">Tên dự án</label>
+            <input id="duAn" value="ĐƯỜNG LÝ THƯỜNG KIỆT (ĐOẠN ĐƯỜNG LÊ DUẨN - DƯƠNG MINH CHÂU), PHƯỜNG AN PHÚ, TỈNH GIA LAI">
+          </div>
+          <div class="field full">
+            <label for="diaChi">2. Địa chỉ thửa đất</label>
+            <input id="diaChi" value="Làng Mơ Nú, phường An Phú, tỉnh Gia Lai">
+          </div>
+          <div class="field full">
+            <label for="chuSuDung">4. Tên người sử dụng đất</label>
+            <input id="chuSuDung" placeholder="Nhập họ tên chủ sử dụng đất">
+          </div>
+          <div class="field">
+            <label for="dtThuHoi">6. DT thu hồi (m²)</label>
+            <input id="dtThuHoi" value="14,0">
+          </div>
+          <div class="field">
+            <label for="dtTrongGcn">Trong GCN (m²)</label>
+            <input id="dtTrongGcn" placeholder="0,0">
+          </div>
+          <div class="field">
+            <label for="dtNgoaiGcn">Ngoài GCN (m²)</label>
+            <input id="dtNgoaiGcn" placeholder="0,0">
+          </div>
+          <div class="field">
+            <label for="giapRanh">Giáp ranh</label>
+            <input id="giapRanh" value="Giáp đường / thửa lân cận">
+          </div>
+          <div class="field full">
+            <label for="coordsInput">Tọa độ VN-2000 (mỗi dòng: X, Y)</label>
+            <textarea id="coordsInput"></textarea>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <main class="sheet-wrap" id="sheetWrap">
+      <div class="sheet-header">
+        <div class="sheet-title-box">
+          <div class="main-title">TRÍCH LỤC THU HỒI ĐẤT</div>
+          <div class="sheet-qd-sub">(Kèm theo Quyết định số: <span id="outQd">..../QĐ-UBND ngày ..../..../2026</span>)</div>
+        </div>
+      </div>
+
+      <div class="project-line">
+        DỰ ÁN: <span id="outDuAn">ĐƯỜNG LÝ THƯỜNG KIỆT (ĐOẠN ĐƯỜNG LÊ DUẨN - DƯƠNG MINH CHÂU), PHƯỜNG AN PHÚ, TỈNH GIA LAI</span>
+      </div>
+
+      <div class="meta-bar">
+        <span>ĐỊA ĐIỂM: <span id="outDiaChiMeta">PHƯỜNG AN PHÚ - TỈNH GIA LAI</span></span>
+      </div>
+
+      <table class="info-table">
+        <tr>
+          <td colspan="2"><b>1. Số hiệu thửa đất:</b> <span id="outSoThua">71</span> .................. <b>Tờ bản đồ địa chính số:</b> <span id="outTo">64</span></td>
+        </tr>
+        <tr>
+          <td colspan="2"><b>2. Địa chỉ thửa đất:</b> <span id="outDiaChi">Làng Mơ Nú, phường An Phú, tỉnh Gia Lai</span></td>
+        </tr>
+        <tr>
+          <td style="width:45%;"><b>3. Diện tích đo đạc thực tế:</b> <span id="outArea">0,00</span> m²</td>
+          <td style="width:55%;"><b>Mục đích sử dụng đất:</b> <span id="outMucDich">LUC</span> &nbsp;|&nbsp; <b>Chu vi:</b> <span id="outPerim">0,00</span> m</td>
+        </tr>
+        <tr>
+          <td colspan="2"><b>4. Tên người sử dụng đất:</b> <span id="outChu"></span></td>
+        </tr>
+        <tr>
+          <td colspan="2"><b>5. Giấy tờ pháp lý về QSD đất:</b> Tờ bản đồ số: <span id="outTo5">64</span>; Thửa số: <span id="outThua5">71</span>; Diện tích trên giấy tờ: .................. m²</td>
+        </tr>
+        <tr>
+          <td colspan="2"><b>6. Tổng diện tích đất thu hồi:</b> (<span id="outThuHoi">14,0</span>) m² (Đất ở: .................. m²; đất TCLN: .................. m²; Đất TCHN: .................. m²)</td>
+        </tr>
+      </table>
+
+      <div class="body-grid">
+        <div class="box-panel">
+          <div class="box-title">7. SƠ ĐỒ THỬA ĐẤT</div>
+          <svg id="diagramSvg" viewBox="0 0 400 360"></svg>
+          <div class="note-box">
+            <div><b>Ghi chú:</b> Tổng diện tích thu hồi: (<span id="outThuHoiNote">14,0</span>) m². Trong đó:</div>
+            <div>- Diện tích thu hồi trong GCNQSDđất: <span id="outTrongGcn">............</span> m² &nbsp;|&nbsp; Ngoài GCN: <span id="outNgoaiGcn">............</span> m²</div>
+            <div>- Giáp ranh: <span id="outGiapRanh">Giáp đường / thửa lân cận</span> &nbsp;|&nbsp; Đơn vị tính bản vẽ: m</div>
+          </div>
+        </div>
+        <div class="box-panel">
+          <div class="box-title">8. TỌA ĐỘ VÀ CHIỀU DÀI CẠNH THỬA</div>
+          <table class="coord-table" id="page1CoordTable">
+            <colgroup>
+              <col style="width:16%;">
+              <col style="width:22%;">
+              <col style="width:22%;">
+              <col style="width:20%;">
+            </colgroup>
+            <thead>
+              <tr>
+                <th>Điểm</th>
+                <th>X</th>
+                <th>Y</th>
+                <th>Cạnh (m)</th>
+              </tr>
+            </thead>
+            <tbody id="coordTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="signs-grid">
+        <div><div class="role">CHỦ SỬ DỤNG ĐẤT</div><div class="date">Ngày... tháng... năm 2026</div><div>(Ký, ghi rõ họ tên )</div></div>
+        <div><div class="role">BAN QUẢN LÝ PHƯỜNG</div><div class="date">Ngày... tháng... năm 2026</div><div>(Ký tên, đóng dấu)</div></div>
+        <div><div class="role">PHÒNG NN, HT &amp; ĐT</div><div class="date">Ngày... tháng... năm 2026</div><div>(Ký tên, đóng dấu)</div></div>
+        <div><div class="role">UBND PHƯỜNG AN PHÚ</div><div class="date">Ngày... tháng... năm 2026</div><div>(Ký tên, đóng dấu)</div></div>
+      </div>
+    </main>
+    <div class="coord-overflow-pages" id="coordOverflowPages"></div>
+  </div>
+
+  <script>
+    const VN2000_GIALAI = "+proj=tmerc +lat_0=0 +lon_0=108.5 +k=0.9999 +x_0=500000 +y_0=0 +ellps=WGS84 +towgs84=-191.90441429,-39.30318279,-111.45032835,0.00928836,-0.01975479,0.00427372,0.252906278 +units=m +no_defs";
+    const SAMPLE_XY = [
+      [1547755.09, 450923.77],
+      [1547753.05, 450967.23],
+      [1547737.05, 450967.86],
+      [1547735.11, 450967.94],
+      [1547735.08, 450967.94],
+      [1547735.16, 450967.63],
+      [1547738.45, 450954.96],
+      [1547740.72, 450946.24],
+      [1547745.32, 450920.94],
+      [1547749.49, 450922.43],
+      [1547752.98, 450923.16]
+    ];
+
+    const map = L.map("mapPicker").setView([13.999, 108.08], 16);
+    L.tileLayer("https://{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}", {
+      maxZoom: 21, maxNativeZoom: 20, subdomains: ["mt0", "mt1", "mt2", "mt3"]
+    }).addTo(map);
+    const dataLayerGroup = L.featureGroup().addTo(map);
+    const highlightLayer = L.featureGroup().addTo(map);
+    let pickMode = true;
+
+    function fmtVn(n, d = 2) {
+      return Number(n).toFixed(d).replace(".", ",");
+    }
+
+    function togglePickMode() {
+      pickMode = !pickMode;
+      const btn = document.getElementById("pickBtn");
+      btn.classList.toggle("active", pickMode);
+      document.getElementById("statusPill").textContent = pickMode ? "Chế độ chọn thửa đang bật" : "Chế độ xem bản đồ";
+    }
+
+    function buildCandidateUrls(relPath) {
+      const clean = relPath.replace(/^(\.\.\/|\.\/)+/, "");
+      const baseName = clean.replace(/^Data\//i, "");
+      return [
+        relPath,
+        "../Data/" + baseName,
+        "./Data/" + baseName,
+        "./" + baseName
+      ].filter((v, i, a) => a.indexOf(v) === i);
+    }
+
+    async function loadSelectedDataSource() {
+      const sel = document.getElementById("dataSourceSelect");
+      const url = sel.value;
+      const status = document.getElementById("statusPill");
+      status.textContent = "⏳ Đang tải từ Data/...";
+      dataLayerGroup.clearLayers();
+      highlightLayer.clearLayers();
+
+      try {
+        let res = null;
+        for (const u of buildCandidateUrls(url)) {
+          const r = await fetch(u, { cache: "force-cache" }).catch(() => null);
+          if (r && r.ok) { res = r; break; }
+        }
+        if (!res) throw new Error("Không tìm thấy file trong thư mục Data/");
+
+        let kmlText = "";
+        if (/\.kmz$/i.test(url)) {
+          const buf = await res.arrayBuffer();
+          const zip = await JSZip.loadAsync(buf);
+          const kmlName = Object.keys(zip.files).find(k => !zip.files[k].dir && k.toLowerCase().endsWith(".kml"));
+          if (!kmlName) throw new Error("KMZ không chứa file KML");
+          kmlText = await zip.files[kmlName].async("text");
+        } else {
+          kmlText = await res.text();
+        }
+
+        const dom = new DOMParser().parseFromString(kmlText, "text/xml");
+        const geo = toGeoJSON.kml(dom);
+        let count = 0;
+
+        const layer = L.geoJSON(geo, {
+          style: { color: "#1a73e8", weight: 2, fillColor: "#ffc107", fillOpacity: 0.2 },
+          onEachFeature: (feat, lyr) => {
+            count++;
+            lyr.on("click", (e) => {
+              if (!pickMode) return;
+              L.DomEvent.stopPropagation(e);
+              applyFeatureToForm(feat, lyr);
+            });
+          }
+        }).addTo(dataLayerGroup);
+
+        document.getElementById("featCount").textContent = `${count} đối tượng`;
+        if (layer.getBounds().isValid()) map.fitBounds(layer.getBounds(), { padding: [16, 16] });
+        status.textContent = `✓ Đã nạp ${count} đối tượng từ Data/`;
+      } catch (err) {
+        status.textContent = "⚠️ Chưa tải được Data/ (dùng dữ liệu mẫu)";
+        loadSampleParcel();
+      }
+    }
+
+    function applyFeatureToForm(feat, lyr) {
+      const g = feat && feat.geometry;
+      const props = (feat && feat.properties) || {};
+      let ring = null;
+      if (g && g.type === "Polygon" && g.coordinates?.[0]) ring = g.coordinates[0];
+      else if (g && g.type === "MultiPolygon" && g.coordinates?.[0]?.[0]) ring = g.coordinates[0][0];
+      else if (g && g.type === "LineString" && g.coordinates?.length >= 3) ring = g.coordinates;
+      if (!ring || ring.length < 3) return;
+
+      const cleanRing = ring.slice();
+      if (cleanRing.length > 3 && cleanRing[0][0] === cleanRing[cleanRing.length - 1][0] && cleanRing[0][1] === cleanRing[cleanRing.length - 1][1]) {
+        cleanRing.pop();
+      }
+      const vnLines = cleanRing.map(([lng, lat]) => {
+        const [y, x] = proj4("EPSG:4326", VN2000_GIALAI, [lng, lat]);
+        return `${x.toFixed(2)}, ${y.toFixed(2)}`;
+      });
+
+      highlightLayer.clearLayers();
+      if (lyr && lyr.getLatLngs) {
+        L.polygon(lyr.getLatLngs(), { color: "#d93025", weight: 3, fillColor: "#ffc107", fillOpacity: 0.45 }).addTo(highlightLayer);
+      }
+
+      if (props.name) document.getElementById("soThua").value = props.name;
+      document.getElementById("coordsInput").value = vnLines.join("\n");
+      applyCoordsInput();
+      document.getElementById("statusPill").textContent = `✓ Đã chọn thửa (${cleanRing.length} đỉnh)`;
+    }
+
+    function parseCoordsText(raw) {
+      const pts = [];
+      for (const line of String(raw || "").split(/\r?\n/)) {
+        const nums = line.match(/-?\d+(?:[.,]\d+)?/g);
+        if (!nums || nums.length < 2) continue;
+        const a = parseFloat(nums[0].replace(",", "."));
+        const b = parseFloat(nums[1].replace(",", "."));
+        if (!isFinite(a) || !isFinite(b)) continue;
+        pts.push(a < 900000 && b > 1000000 ? [b, a] : [a, b]);
+      }
+      return pts;
+    }
+
+    function computeMetrics(pts) {
+      const n = pts.length;
+      const edges = [];
+      let perim = 0, area2 = 0;
+      for (let i = 0; i < n; i++) {
+        const [x1, y1] = pts[i];
+        const [x2, y2] = pts[(i + 1) % n];
+        const len = Math.hypot(x2 - x1, y2 - y1);
+        edges.push(len);
+        perim += len;
+        area2 += x1 * y2 - x2 * y1;
+      }
+      return { edges, perim, area: Math.abs(area2) / 2 };
+    }
+
+    function renderDiagram(pts, edges, meta) {
+      const svg = document.getElementById("diagramSvg");
+      const rowCount = Array.isArray(pts) ? pts.length : 0;
+      const targetH = Math.max(300, Math.min(760, rowCount * 24 + 140));
+      svg.setAttribute("viewBox", `0 0 400 ${targetH}`);
+      svg.style.height = targetH + "px";
+      if (!pts.length) { svg.innerHTML = ""; return; }
+      const xs = pts.map(p => p[1]);
+      const ys = pts.map(p => p[0]);
+      const minX = Math.min(...xs), maxX = Math.max(...xs);
+      const minY = Math.min(...ys), maxY = Math.max(...ys);
+      const spanX = Math.max(maxX - minX, 1);
+      const spanY = Math.max(maxY - minY, 1);
+      const pad = 42;
+      const scale = Math.min((400 - pad * 2) / spanX, (targetH - pad * 2) / spanY);
+      const drawW = spanX * scale;
+      const drawH = spanY * scale;
+      const offsetX = (400 - drawW) / 2;
+      const offsetY = (targetH - drawH) / 2;
+
+      const screenPts = pts.map(([x, y]) => [
+        offsetX + (y - minX) * scale,
+        targetH - (offsetY + (x - minY) * scale)
+      ]);
+
+      const polyStr = screenPts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
+      const parts = [`<polygon points="${polyStr}" fill="rgba(255,193,7,0.28)" stroke="#d93025" stroke-width="2" />`];
+      for (let i = 0; i < screenPts.length; i++) {
+        const [x1, y1] = screenPts[i];
+        const [x2, y2] = screenPts[(i + 1) % screenPts.length];
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const segLen = Math.hypot(dx, dy);
+        let angle = Math.atan2(dy, dx) * 180 / Math.PI;
+        if (angle > 90) angle -= 180;
+        else if (angle < -90) angle += 180;
+        const mx = (x1 + x2) / 2;
+        const my = (y1 + y2) / 2;
+        const nx = segLen > 0.001 ? -dy / segLen : 0;
+        const ny = segLen > 0.001 ? dx / segLen : -1;
+        const offset = 9;
+        const tx = mx + nx * offset;
+        const ty = my + ny * offset;
+        const edgeFont = segLen < 26 ? 9.5 : 11.5;
+        parts.push(`<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" transform="rotate(${angle.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)})" text-anchor="middle" dominant-baseline="middle" font-size="${edgeFont}" font-weight="bold" fill="#0d47a1" font-family="Arial">${fmtVn(edges[i], 2)}</text>`);
+      }
+      screenPts.forEach(([sx, sy], i) => {
+        parts.push(`<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="8.5" fill="#1a73e8" stroke="#fff" stroke-width="1.3" />`);
+        parts.push(`<text x="${sx.toFixed(1)}" y="${(sy + 3.2).toFixed(1)}" text-anchor="middle" font-size="9.5" fill="#fff" font-weight="bold" font-family="Arial">${i + 1}</text>`);
+      });
+      const cx = screenPts.reduce((s, p) => s + p[0], 0) / screenPts.length;
+      const cy = screenPts.reduce((s, p) => s + p[1], 0) / screenPts.length;
+      parts.push(`<text x="${cx.toFixed(1)}" y="${(cy - 8).toFixed(1)}" text-anchor="middle" font-size="13.5" font-weight="bold" fill="#b31412">${meta.soThua || ""}</text>`);
+      parts.push(`<text x="${cx.toFixed(1)}" y="${(cy + 10).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="bold" fill="#111">${fmtVn(meta.area, 1)} m²</text>`);
+      svg.innerHTML = parts.join("");
+    }
+
+    function applyCoordsInput() {
+      const pts = parseCoordsText(document.getElementById("coordsInput").value);
+      if (pts.length < 3) return;
+      const { edges, perim, area } = computeMetrics(pts);
+      const meta = {
+        soQd: document.getElementById("soQuyetDinh").value,
+        duAn: document.getElementById("duAn").value,
+        toBanDo: document.getElementById("toBanDo").value,
+        soThua: document.getElementById("soThua").value,
+        diaChi: document.getElementById("diaChi").value,
+        mucDich: document.getElementById("mucDich").value,
+        chu: document.getElementById("chuSuDung").value,
+        thuHoi: document.getElementById("dtThuHoi").value,
+        trongGcn: document.getElementById("dtTrongGcn").value || "............",
+        ngoaiGcn: document.getElementById("dtNgoaiGcn").value || "............",
+        giapRanh: document.getElementById("giapRanh").value || "Giáp đường / thửa lân cận",
+        area, perim
+      };
+      document.getElementById("outQd").textContent = meta.soQd;
+      document.getElementById("outDuAn").textContent = meta.duAn;
+      document.getElementById("outTo").textContent = meta.toBanDo;
+      document.getElementById("outTo5").textContent = meta.toBanDo;
+      document.getElementById("outSoThua").textContent = meta.soThua;
+      document.getElementById("outThua5").textContent = meta.soThua;
+      document.getElementById("outDiaChi").textContent = meta.diaChi;
+      document.getElementById("outChu").textContent = meta.chu;
+      document.getElementById("outArea").textContent = fmtVn(area, 2);
+      document.getElementById("outPerim").textContent = fmtVn(perim, 2);
+      document.getElementById("outMucDich").textContent = meta.mucDich;
+      document.getElementById("outThuHoi").textContent = meta.thuHoi;
+      document.getElementById("outThuHoiNote").textContent = meta.thuHoi;
+      document.getElementById("outTrongGcn").textContent = meta.trongGcn;
+      document.getElementById("outNgoaiGcn").textContent = meta.ngoaiGcn;
+      document.getElementById("outGiapRanh").textContent = meta.giapRanh;
+
+      const page1MaxRows = 22;
+      const minRows = 22;
+      const page1Pts = pts.slice(0, page1MaxRows);
+      const dataRowsHtml = page1Pts.map(([x, y], idx) =>
+        `<tr><td style="text-align:center;">${idx + 1}</td><td style="text-align:right;">${fmtVn(x, 2)}</td><td style="text-align:right;">${fmtVn(y, 2)}</td><td style="text-align:right;">${fmtVn(edges[idx], 2)}</td></tr>`
+      );
+      const blankCount = Math.max(0, minRows - dataRowsHtml.length);
+      for (let b = 0; b < blankCount; b++) {
+        dataRowsHtml.push(`<tr class="blank-row"><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>`);
+      }
+      document.getElementById("coordTableBody").innerHTML = dataRowsHtml.join("");
+
+      const overflowEl = document.getElementById("coordOverflowPages");
+      const restPts = pts.slice(page1MaxRows);
+      if (overflowEl) {
+        if (restPts.length === 0) {
+          overflowEl.innerHTML = "";
+          overflowEl.classList.remove("has-pages");
+        } else {
+          const rowsPerCol = 38;
+          const rowsPerPage = rowsPerCol * 2;
+          const pagesHtml = [];
+          for (let pStart = 0, pageNum = 2; pStart < restPts.length; pStart += rowsPerPage, pageNum++) {
+            const pageSlice = restPts.slice(pStart, pStart + rowsPerPage);
+            const leftSlice = pageSlice.slice(0, rowsPerCol);
+            const rightSlice = pageSlice.slice(rowsPerCol);
+
+            const buildSubTable = (slice, offsetIdx) =>
+              `<table class="coord-table"><thead><tr><th>Điểm</th><th>X</th><th>Y</th><th>Cạnh (m)</th></tr></thead><tbody>` +
+              slice.map(([x, y], k) => {
+                const absIdx = page1MaxRows + pStart + offsetIdx + k;
+                return `<tr><td style="text-align:center;">${absIdx + 1}</td><td style="text-align:right;">${fmtVn(x, 2)}</td><td style="text-align:right;">${fmtVn(y, 2)}</td><td style="text-align:right;">${fmtVn(edges[absIdx] || 0, 2)}</td></tr>`;
+              }).join("") +
+              `</tbody></table>`;
+
+            const rightHtml = rightSlice.length
+              ? buildSubTable(rightSlice, leftSlice.length)
+              : `<table class="coord-table"><thead><tr><th>Điểm</th><th>X</th><th>Y</th><th>Cạnh (m)</th></tr></thead><tbody><tr class="blank-row"><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr></tbody></table>`;
+
+            pagesHtml.push(
+              `<section class="coord-page-sheet">` +
+              `<div class="coord-page-title">PHỤ LỤC TỌA ĐỘ VÀ CHIỀU DÀI CẠNH THỬA (TRANG ${pageNum})</div>` +
+              `<div class="coord-two-col-grid">${buildSubTable(leftSlice, 0)}${rightHtml}</div>` +
+              `</section>`
+            );
+          }
+          overflowEl.innerHTML = pagesHtml.join("");
+          overflowEl.classList.add("has-pages");
+        }
+      }
+      renderDiagram(pts, edges, meta);
+      const ta = document.getElementById("coordsInput");
+      if (ta) {
+        ta.style.height = "auto";
+        ta.style.height = Math.max(92, Math.min(320, ta.scrollHeight + 4)) + "px";
+      }
+    }
+
+    function loadSampleParcel() {
+      document.getElementById("coordsInput").value = SAMPLE_XY.map(p => `${p[0].toFixed(2)}, ${p[1].toFixed(2)}`).join("\n");
+      applyCoordsInput();
+    }
+
+    function copyReportText() {
+      navigator.clipboard?.writeText(document.getElementById("sheetWrap").innerText).then(() => {
+        document.getElementById("statusPill").textContent = "✓ Đã sao chép";
+      });
+    }
+
+    const TRICH_LUC_STORAGE_KEY = "vn2000_trich_luc_parcel_bql_v1";
+
+    function applyParcelPayload(payload) {
+      if (!payload || payload.type !== "TRICH_LUC_PARCEL") return;
+      if (payload.soThua !== undefined) document.getElementById("soThua").value = payload.soThua;
+      if (payload.toBanDo !== undefined) document.getElementById("toBanDo").value = payload.toBanDo;
+      if (payload.diaChi !== undefined) document.getElementById("diaChi").value = payload.diaChi;
+      if (payload.mucDich !== undefined) document.getElementById("mucDich").value = payload.mucDich;
+      if (payload.chuSuDung !== undefined) document.getElementById("chuSuDung").value = payload.chuSuDung;
+      if (payload.dtThuHoi !== undefined) document.getElementById("dtThuHoi").value = payload.dtThuHoi;
+      if (Array.isArray(payload.vnPts) && payload.vnPts.length >= 3) {
+        document.getElementById("coordsInput").value = payload.vnPts.map(p => `${Number(p[1]).toFixed(3)}, ${Number(p[0]).toFixed(3)}`).join("\n");
+      }
+      applyCoordsInput();
+      document.getElementById("statusPill").textContent = "✓ Đã nhận thửa mới từ bản đồ";
+    }
+
+    window.addEventListener("message", (event) => {
+      applyParcelPayload(event.data);
+    });
+
+    window.addEventListener("storage", (event) => {
+      if (event.key === TRICH_LUC_STORAGE_KEY && event.newValue) {
+        try { applyParcelPayload(JSON.parse(event.newValue)); } catch (e) {}
+      }
+    });
+
+    (function hydrateFromBridge() {
+      try {
+        if (window.opener && !window.opener.closed) {
+          window.opener.postMessage({ type: "REQUEST_TRICH_LUC_PARCEL" }, "*");
+        }
+      } catch (e) {}
+      try {
+        const raw = localStorage.getItem(TRICH_LUC_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && (Date.now() - (parsed.savedAt || 0)) < 1000 * 60 * 60 * 24) {
+            applyParcelPayload(parsed);
+          }
+        }
+      } catch (e) {}
+    })();
+
+    loadSampleParcel();
+    loadSelectedDataSource();
+  </script>
+</body>
+</html>
