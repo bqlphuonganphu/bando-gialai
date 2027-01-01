@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Gemini Chat Pro</title>
 <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/togeojson/0.16.0/togeojson.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.2/proj4.js"></script>
 <style>
   :root {
     --bg-color: #0b1120;
@@ -14,6 +17,7 @@
     --muted-color: #94a3b8;
     --input-bg: #334155;
     --accent-color: #3b82f6;
+    --danger-color: #ef4444;
     --border-color: #334155;
   }
 
@@ -32,6 +36,44 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
+  }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 16px;
+    background: var(--panel-bg);
+    border-bottom: 1px solid var(--border-color);
+    flex-shrink: 0;
+  }
+
+  .topbar-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #cbd5e1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .clear-btn {
+    border: 1px solid #475569;
+    background: #1f2937;
+    color: #fca5a5;
+    padding: 5px 11px;
+    border-radius: 7px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .clear-btn:hover {
+    background: rgba(239, 68, 68, 0.16);
+    border-color: var(--danger-color);
+    color: #ffffff;
   }
 
   #chat-container {
@@ -103,6 +145,23 @@
     gap: 6px;
   }
 
+  .gis-summary-card {
+    margin-top: 8px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #0f172a;
+    border: 1px solid #334155;
+    font-size: 12.5px;
+    color: #cbd5e1;
+  }
+
+  .gis-summary-card pre {
+    margin-top: 6px;
+    max-height: 220px;
+    overflow: auto;
+    font-size: 11.5px;
+  }
+
   /* Chừa khoảng trống tránh nút "i" bên trái và nút Edit/bút chì bên phải của Google Sites */
   .composer-outer,
   #input-container {
@@ -156,7 +215,7 @@
   }
 
   .remove-file {
-    background: #ef4444;
+    background: var(--danger-color);
     color: #ffffff;
     border: none;
     border-radius: 50%;
@@ -177,23 +236,31 @@
     margin: 0 auto;
   }
 
-  #file-btn {
+  #file-btn,
+  #import-gis-btn {
     background: var(--panel-bg);
     border: 1px solid #475569;
     color: #cbd5e1;
-    font-size: 20px;
-    cursor: pointer;
-    width: 38px;
     height: 38px;
-    border-radius: 50%;
+    border-radius: 19px;
     display: flex;
     align-items: center;
     justify-content: center;
+    gap: 4px;
+    cursor: pointer;
     flex-shrink: 0;
+    font-size: 12.5px;
+    font-weight: 600;
   }
 
-  #file-btn:hover { color: #ffffff; border-color: var(--accent-color); }
-  #file-input { display: none; }
+  #file-btn { width: 38px; font-size: 20px; }
+  #import-gis-btn { padding: 0 11px; color: #93c5fd; }
+
+  #file-btn:hover,
+  #import-gis-btn:hover { color: #ffffff; border-color: var(--accent-color); }
+
+  #file-input,
+  #gis-file-input { display: none; }
 
   #user-input {
     flex: 1;
@@ -230,6 +297,7 @@
   #send-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
   @media (max-width: 640px) {
+    .topbar { padding: 7px 12px; }
     #chat-container { padding: 12px; }
     .message { max-width: 95%; font-size: 14px; }
     .composer-outer,
@@ -241,6 +309,8 @@
       max-width: 100%;
       gap: 6px;
     }
+    #import-gis-btn .gis-lbl { display: none; }
+    #import-gis-btn { width: 38px; padding: 0; }
     #user-input {
       padding: 9px 12px;
       font-size: 13.5px;
@@ -249,6 +319,11 @@
 </style>
 </head>
 <body>
+  <header class="topbar">
+    <div class="topbar-title">✨ Gemini Chat Pro</div>
+    <button type="button" class="clear-btn" id="clearAllBtn" title="Xóa sạch toàn bộ tin nhắn, tệp đính kèm và lịch sử">🗑️ Xóa sạch</button>
+  </header>
+
   <div id="chat-container"></div>
 
   <div class="composer-outer" id="input-container">
@@ -260,29 +335,45 @@
         multiple
         accept="image/*,.pdf,.txt,.md,.csv,.json,.xml,.kml,.kmz,.dxf,.dwg,.dgn,.doc,.docx,.xls,.xlsx"
       >
+      <input
+        type="file"
+        id="gis-file-input"
+        multiple
+        accept=".kmz,.kml,.dxf,.geojson,.json,.dwg,.dgn"
+      >
       <button type="button" id="file-btn" title="Đính kèm tệp tối đa 200MB">+</button>
-      <textarea id="user-input" rows="1" placeholder="Nhắn tin cho Gemini hoặc đính kèm tệp (tối đa 200MB)..."></textarea>
+      <button type="button" id="import-gis-btn" title="Import & đọc bản đồ KMZ, KML, DXF, GeoJSON, DWG, DGN">🗺️<span class="gis-lbl">Import GIS</span></button>
+      <textarea id="user-input" rows="1" placeholder="Nhắn tin cho Gemini, import bản đồ hoặc đính kèm tệp (tối đa 200MB)..."></textarea>
       <button type="button" id="send-btn" title="Gửi">➤</button>
     </div>
   </div>
 
   <script>
-    // Cấu hình API
     const GEMINI_PROXY_URL = "https://gemini-proxy-vercel-9rgp0rji9-bqlphuonganphu.vercel.app/api/gemini";
-    const UPLOAD_API_URL   = "https://cad-gialai.onrender.com/upload-analyze"; // Nhận multipart/form-data tới 200MB
-    const MAX_INLINE_BYTES = 8 * 1024 * 1024;    // <= 8MB: gửi JSON + base64 qua Vercel
-    const MAX_UPLOAD_BYTES = 200 * 1024 * 1024;  // <= 200MB: gửi multipart/form-data qua Render FastAPI
+    const UPLOAD_API_URL   = "https://cad-gialai.onrender.com/upload-analyze";
+    const CAD_CONVERT_URL  = "https://cad-gialai.onrender.com/convert";
+    const MAX_INLINE_BYTES = 8 * 1024 * 1024;
+    const MAX_UPLOAD_BYTES = 200 * 1024 * 1024;
     const TEXT_EXT_RE      = /\.(txt|md|csv|json|xml|kml|dxf|log|tsv)$/i;
+    const HISTORY_KEY      = "gialai_gemini_chat_history_v1";
+
+    // Hệ tọa độ VN-2000 tỉnh Gia Lai (108°30' - múi 3°, k0 = 0.9999)
+    const VN2000_GIALAI = "+proj=tmerc +lat_0=0 +lon_0=108.5 +k=0.9999 +x_0=500000 +y_0=0 +ellps=WGS84 +towgs84=-191.90441429,-39.30318279,-111.45032835,0.00928836,-0.01975479,0.00427372,0.252906278 +units=m +no_defs";
 
     const chatContainer    = document.getElementById("chat-container");
     const userInput        = document.getElementById("user-input");
     const sendBtn          = document.getElementById("send-btn");
+    const clearAllBtn      = document.getElementById("clearAllBtn");
     const fileBtn          = document.getElementById("file-btn");
     const fileInput        = document.getElementById("file-input");
+    const importGisBtn     = document.getElementById("import-gis-btn");
+    const gisFileInput     = document.getElementById("gis-file-input");
     const previewContainer = document.getElementById("preview-container");
 
     let selectedFiles = [];
+    let previewBlobUrls = [];
     let chatHistory = [];
+    let importedGisContexts = [];
 
     function formatSize(bytes) {
       if (!bytes) return "0 B";
@@ -296,7 +387,280 @@
       userInput.style.height = Math.min(userInput.scrollHeight, 132) + "px";
     }
 
+    function revokePreviewUrls() {
+      previewBlobUrls.forEach(url => {
+        try { URL.revokeObjectURL(url); } catch (_) {}
+      });
+      previewBlobUrls = [];
+    }
+
+    function saveHistory() {
+      try {
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(chatHistory.slice(-24)));
+      } catch (_) {}
+    }
+
+    function loadHistory() {
+      try {
+        const raw = localStorage.getItem(HISTORY_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed.slice(-24) : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function cadPointToWgs84(x, y) {
+      if (isNaN(x) || isNaN(y) || typeof proj4 === "undefined") return null;
+      if (Math.abs(x) <= 180 && Math.abs(y) <= 90) return [x, y];
+      let easting = x;
+      let northing = y;
+      if (x > 1000000 && y < 900000) {
+        easting = y;
+        northing = x;
+      }
+      const [lng, lat] = proj4(VN2000_GIALAI, "EPSG:4326", [easting, northing]);
+      if (isNaN(lng) || isNaN(lat) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+      return [lng, lat];
+    }
+
+    function summarizeGeoJson(geojson, sourceName, formatLabel) {
+      const features = Array.isArray(geojson?.features) ? geojson.features : [];
+      const layerCounts = new Map();
+      const geomCounts = new Map();
+      const sampleNames = [];
+      let minLng = Infinity, minLat = Infinity, maxLng = -Infinity, maxLat = -Infinity;
+
+      const scanCoords = (coords) => {
+        if (!Array.isArray(coords)) return;
+        if (typeof coords[0] === "number" && typeof coords[1] === "number") {
+          const [lng, lat] = coords;
+          if (lng < minLng) minLng = lng;
+          if (lat < minLat) minLat = lat;
+          if (lng > maxLng) maxLng = lng;
+          if (lat > maxLat) maxLat = lat;
+          return;
+        }
+        coords.forEach(scanCoords);
+      };
+
+      features.forEach(feat => {
+        const p = feat?.properties || {};
+        const layerKey = p.Layer || p.layer || (p.Level !== undefined ? `Level ${p.Level}` : p.folder || "Mặc định");
+        layerCounts.set(layerKey, (layerCounts.get(layerKey) || 0) + 1);
+        const gType = feat?.geometry?.type || "Unknown";
+        geomCounts.set(gType, (geomCounts.get(gType) || 0) + 1);
+        const label = p.name || p.Name || p.STT || p["STT:"];
+        if (label && sampleNames.length < 15) sampleNames.push(String(label));
+        scanCoords(feat?.geometry?.coordinates);
+      });
+
+      const hasBounds = isFinite(minLng) && isFinite(minLat) && isFinite(maxLng) && isFinite(maxLat);
+      const layersText = Array.from(layerCounts.entries())
+        .slice(0, 20)
+        .map(([k, v]) => `- ${k}: ${v}`)
+        .join("\n");
+      const geomText = Array.from(geomCounts.entries()).map(([k, v]) => `${k}: ${v}`).join(", ");
+
+      return [
+        `Tệp GIS: ${sourceName} (${formatLabel})`,
+        `Tổng số đối tượng: ${features.length}`,
+        `Loại hình học: ${geomText || "Không rõ"}`,
+        hasBounds ? `Khung tọa độ (WGS84): [${minLng.toFixed(6)}, ${minLat.toFixed(6)}] -> [${maxLng.toFixed(6)}, ${maxLat.toFixed(6)}]` : "Khung tọa độ: Không có",
+        layersText ? `Các lớp / Layer / Level:\n${layersText}` : "",
+        sampleNames.length ? `Mẫu tên/thửa: ${sampleNames.join(", ")}` : ""
+      ].filter(Boolean).join("\n");
+    }
+
+    function parseDxfToGeoJson(dxfText) {
+      const lines = dxfText.split(/\r?\n/);
+      const features = [];
+      let inEntities = false;
+      let i = 0;
+
+      while (i < lines.length - 1) {
+        const code = lines[i].trim();
+        const val = lines[i + 1].trim();
+        i += 2;
+        if (code === "2" && val === "ENTITIES") { inEntities = true; continue; }
+        if (inEntities && code === "0" && val === "ENDSEC") break;
+        if (!inEntities || code !== "0") continue;
+
+        const type = val.toUpperCase();
+        let layer = "0";
+        if (type === "LINE") {
+          let x1, y1, x2, y2;
+          while (i < lines.length - 1 && lines[i].trim() !== "0") {
+            const c = lines[i].trim(), v = lines[i + 1].trim();
+            i += 2;
+            if (c === "8") layer = v;
+            else if (c === "10") x1 = parseFloat(v);
+            else if (c === "20") y1 = parseFloat(v);
+            else if (c === "11") x2 = parseFloat(v);
+            else if (c === "21") y2 = parseFloat(v);
+          }
+          const p1 = cadPointToWgs84(x1, y1);
+          const p2 = cadPointToWgs84(x2, y2);
+          if (p1 && p2) features.push({ type: "Feature", properties: { Layer: layer }, geometry: { type: "LineString", coordinates: [p1, p2] } });
+        } else if (type === "LWPOLYLINE") {
+          const pts = [];
+          let closed = false, curX = null;
+          while (i < lines.length - 1 && lines[i].trim() !== "0") {
+            const c = lines[i].trim(), v = lines[i + 1].trim();
+            i += 2;
+            if (c === "8") layer = v;
+            else if (c === "70") closed = (parseInt(v, 10) & 1) === 1;
+            else if (c === "10") curX = parseFloat(v);
+            else if (c === "20" && curX !== null) {
+              const p = cadPointToWgs84(curX, parseFloat(v));
+              if (p) pts.push(p);
+              curX = null;
+            }
+          }
+          if (pts.length >= 2) {
+            if (closed && (pts[0][0] !== pts[pts.length - 1][0] || pts[0][1] !== pts[pts.length - 1][1])) pts.push(pts[0]);
+            features.push({
+              type: "Feature",
+              properties: { Layer: layer },
+              geometry: closed && pts.length >= 4 ? { type: "Polygon", coordinates: [pts] } : { type: "LineString", coordinates: pts }
+            });
+          }
+        } else if (type === "POINT" || type === "TEXT" || type === "MTEXT") {
+          let px, py, name = "";
+          while (i < lines.length - 1 && lines[i].trim() !== "0") {
+            const c = lines[i].trim(), v = lines[i + 1].trim();
+            i += 2;
+            if (c === "8") layer = v;
+            else if (c === "10") px = parseFloat(v);
+            else if (c === "20") py = parseFloat(v);
+            else if (c === "1") name = v;
+          }
+          const p = cadPointToWgs84(px, py);
+          if (p) features.push({ type: "Feature", properties: { Layer: layer, name }, geometry: { type: "Point", coordinates: p } });
+        }
+      }
+      return { type: "FeatureCollection", features };
+    }
+
+    async function parseGisFileToSummary(file) {
+      const lower = file.name.toLowerCase();
+      if (lower.endsWith(".geojson") || lower.endsWith(".json")) {
+        const text = await file.text();
+        const geojson = JSON.parse(text);
+        return summarizeGeoJson(geojson, file.name, "GeoJSON");
+      }
+      if (lower.endsWith(".kml")) {
+        const text = await file.text();
+        const dom = new DOMParser().parseFromString(text, "text/xml");
+        const geojson = typeof toGeoJSON !== "undefined" ? toGeoJSON.kml(dom) : { features: [] };
+        return summarizeGeoJson(geojson, file.name, "KML");
+      }
+      if (lower.endsWith(".kmz")) {
+        const buf = await file.arrayBuffer();
+        const head = new Uint8Array(buf.slice(0, 4));
+        if (head[0] === 0x52 && head[1] === 0x61 && head[2] === 0x72 && head[3] === 0x21) {
+          throw new Error(`"${file.name}" nén RAR (đổi đuôi .KMZ), hãy nén chuẩn ZIP.`);
+        }
+        const zip = await JSZip.loadAsync(buf);
+        const kmlEntries = Object.keys(zip.files).filter(k => k.toLowerCase().endsWith(".kml") && !zip.files[k].dir);
+        let mergedFeatures = [];
+        const overlayNames = [];
+        for (const kName of kmlEntries) {
+          const kText = await zip.files[kName].async("text");
+          const dom = new DOMParser().parseFromString(kText, "text/xml");
+          const ovs = Array.from(dom.getElementsByTagName("GroundOverlay"));
+          ovs.forEach(ov => {
+            const n = ov.getElementsByTagName("name")[0]?.textContent?.trim();
+            if (n) overlayNames.push(n);
+          });
+          if (typeof toGeoJSON !== "undefined") {
+            const gj = toGeoJSON.kml(dom);
+            if (Array.isArray(gj?.features)) mergedFeatures = mergedFeatures.concat(gj.features);
+          }
+        }
+        const baseSummary = summarizeGeoJson({ type: "FeatureCollection", features: mergedFeatures }, file.name, `KMZ (${kmlEntries.length} KML)`);
+        return overlayNames.length
+          ? `${baseSummary}\nGroundOverlay (${overlayNames.length}): ${overlayNames.slice(0, 12).join(", ")}`
+          : baseSummary;
+      }
+      if (lower.endsWith(".dxf")) {
+        const text = await file.text();
+        const geojson = parseDxfToGeoJson(text);
+        return summarizeGeoJson(geojson, file.name, "DXF/VN-2000 Gia Lai");
+      }
+      if (lower.endsWith(".dwg") || lower.endsWith(".dgn")) {
+        const formData = new FormData();
+        formData.append("file", file);
+        const res = await fetch(CAD_CONVERT_URL, { method: "POST", body: formData });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.detail || `Lỗi giải mã ${file.name} (HTTP ${res.status})`);
+        }
+        const geojson = await res.json();
+        return summarizeGeoJson(geojson, file.name, "CAD/Render GDAL");
+      }
+      throw new Error(`Chưa hỗ trợ định dạng "${file.name}"`);
+    }
+
+    function appendGisSummaryCard(summaryText) {
+      const card = document.createElement("div");
+      card.className = "gis-summary-card";
+      const heading = document.createElement("div");
+      heading.textContent = "🗺️ Đã đọc cấu trúc bản đồ GIS (sẵn sàng làm ngữ cảnh cho Gemini):";
+      const pre = document.createElement("pre");
+      pre.textContent = summaryText;
+      card.appendChild(heading);
+      card.appendChild(pre);
+      chatContainer.appendChild(card);
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+    }
+
+    async function handleGisImport(event) {
+      const files = Array.from(event.target.files || []);
+      event.target.value = "";
+      if (files.length === 0) return;
+
+      const statusMsg = appendAiMessage(`⏳ Đang đọc ${files.length} tệp bản đồ GIS...`);
+      const summaries = [];
+
+      for (const file of files) {
+        try {
+          const summary = await parseGisFileToSummary(file);
+          summaries.push(summary);
+          importedGisContexts.push({ name: file.name, summary });
+          appendGisSummaryCard(summary);
+        } catch (err) {
+          appendAiMessage(`Không thể đọc "${file.name}": ${err.message}`, true);
+        }
+      }
+
+      statusMsg.remove();
+      if (summaries.length > 0) {
+        appendAiMessage(`Đã nạp ${summaries.length} tệp GIS vào ngữ cảnh chat. Bạn có thể đặt câu hỏi (VD: kiểm tra lớp, ranh giới, thửa đất, quy hoạch...).`);
+      }
+    }
+
+    function clearAllContent() {
+      chatContainer.innerHTML = "";
+      selectedFiles = [];
+      importedGisContexts = [];
+      revokePreviewUrls();
+      fileInput.value = "";
+      gisFileInput.value = "";
+      renderPreviews();
+      userInput.value = "";
+      autoResizeInput();
+      chatHistory = [];
+      try { localStorage.removeItem(HISTORY_KEY); } catch (_) {}
+      appendAiMessage("Đã xóa sạch nội dung, tệp đính kèm, ngữ cảnh GIS và lịch sử chat.");
+      userInput.focus();
+    }
+
     fileBtn.addEventListener("click", () => fileInput.click());
+    importGisBtn.addEventListener("click", () => gisFileInput.click());
+    gisFileInput.addEventListener("change", handleGisImport);
+    clearAllBtn.addEventListener("click", clearAllContent);
 
     fileInput.addEventListener("change", (e) => {
       const files = Array.from(e.target.files || []);
@@ -312,6 +676,7 @@
     });
 
     function renderPreviews() {
+      revokePreviewUrls();
       previewContainer.innerHTML = "";
       if (selectedFiles.length === 0) {
         previewContainer.style.display = "none";
@@ -324,8 +689,10 @@
         item.className = "preview-item";
 
         if (file.type.startsWith("image/")) {
+          const url = URL.createObjectURL(file);
+          previewBlobUrls.push(url);
           const img = document.createElement("img");
-          img.src = URL.createObjectURL(file);
+          img.src = url;
           img.alt = file.name;
           item.appendChild(img);
         }
@@ -401,9 +768,11 @@
         chips.className = "attachments-list";
         files.forEach(file => {
           if (file.type.startsWith("image/")) {
+            const url = URL.createObjectURL(file);
             const img = document.createElement("img");
-            img.src = URL.createObjectURL(file);
+            img.src = url;
             img.alt = file.name;
+            img.onload = () => { try { URL.revokeObjectURL(url); } catch (_) {} };
             msg.appendChild(img);
           } else {
             const chip = document.createElement("div");
@@ -469,9 +838,15 @@
       });
     }
 
+    function buildGisContextBlock() {
+      if (importedGisContexts.length === 0) return "";
+      const recent = importedGisContexts.slice(-3).map(item => item.summary).join("\n---\n");
+      return `[Ngữ cảnh bản đồ GIS đã import]\n${recent}`;
+    }
+
     async function handleSendMessage() {
       const text = userInput.value.trim();
-      if (!text && selectedFiles.length === 0) return;
+      if (!text && selectedFiles.length === 0 && importedGisContexts.length === 0) return;
 
       const currentFiles = [...selectedFiles];
       appendUserMessage(text, currentFiles);
@@ -479,7 +854,9 @@
       userInput.value = "";
       autoResizeInput();
       selectedFiles = [];
-      renderPreviews();
+      revokePreviewUrls();
+      previewContainer.innerHTML = "";
+      previewContainer.style.display = "none";
       sendBtn.disabled = true;
 
       const totalBytes = currentFiles.reduce((sum, f) => sum + f.size, 0);
@@ -490,13 +867,16 @@
           : "Gemini đang xử lý yêu cầu..."
       );
 
+      const gisBlock = buildGisContextBlock();
+
       try {
         let data;
-        let promptForHistory = text || "Phân tích tệp đính kèm";
+        let promptForHistory = text || "Phân tích tệp/bản đồ đã nạp";
 
         if (useMultipart) {
           const formData = new FormData();
-          formData.append("message", text || "Phân tích tệp đính kèm");
+          const msgWithGis = [text || "Phân tích tệp đính kèm", gisBlock].filter(Boolean).join("\n\n");
+          formData.append("message", msgWithGis);
           formData.append("history", JSON.stringify(chatHistory.slice(-12)));
           currentFiles.forEach(file => formData.append("files", file, file.name));
 
@@ -512,10 +892,11 @@
           const fileNames = payloads.map(p => `${p.name} (${formatSize(p.size)})`).join(", ");
           const promptParts = [];
           if (text) promptParts.push(text);
+          if (gisBlock) promptParts.push(gisBlock);
           if (fileNames) promptParts.push(`Tệp đính kèm: ${fileNames}`);
           if (textExcerpts.length > 0) promptParts.push(textExcerpts.join("\n\n"));
 
-          const promptForProxy = promptParts.join("\n\n") || "Phân tích tệp đính kèm";
+          const promptForProxy = promptParts.join("\n\n") || "Phân tích dữ liệu GIS đã nạp";
           promptForHistory = promptForProxy.slice(0, 8000);
 
           const res = await fetch(GEMINI_PROXY_URL, {
@@ -537,6 +918,7 @@
 
         chatHistory.push({ role: "user", text: promptForHistory });
         chatHistory.push({ role: "model", text: reply });
+        saveHistory();
       } catch (error) {
         loadingMsg.remove();
         appendAiMessage(error.message || "Không thể kết nối máy chủ", true);
@@ -555,7 +937,15 @@
       }
     });
 
-    appendAiMessage("Xin chào! Khung chat đã hỗ trợ đính kèm tệp tối đa 200MB (tệp ≤ 8MB gửi trực tiếp qua proxy Vercel; tệp lớn > 8MB tự chuyển sang multipart/form-data qua Render kèm thanh tiến độ %).");
+    chatHistory = loadHistory();
+    if (chatHistory.length > 0) {
+      chatHistory.forEach(item => {
+        if (item.role === "user") appendUserMessage(item.text, []);
+        else appendAiMessage(item.text);
+      });
+    } else {
+      appendAiMessage("Xin chào! Khung chat đã có nút 🗺️ Import GIS (đọc KMZ, KML, DXF/VN-2000 Gia Lai, GeoJSON, DWG/DGN qua Render) và đính kèm tệp tối đa 200MB.");
+    }
   </script>
 </body>
 </html>
