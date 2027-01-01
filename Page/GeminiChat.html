@@ -2,51 +2,228 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Gemini Chat Pro</title>
-<!-- Thư viện hỗ trợ đọc Markdown và hiển thị đẹp -->
 <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 <style>
   :root {
     --bg-color: #0b1120;
     --chat-bg: #1e293b;
+    --panel-bg: #111827;
     --text-color: #f8fafc;
     --input-bg: #334155;
     --accent-color: #3b82f6;
+    --border-color: #334155;
   }
 
-  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-  body { background-color: var(--bg-color); color: var(--text-color); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
 
-  /* Khung chứa tin nhắn */
-  #chat-container { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
-  
-  .message { max-width: 85%; padding: 12px 16px; border-radius: 12px; line-height: 1.5; word-wrap: break-word; font-size: 14px; }
-  .user-message { background-color: var(--accent-color); color: white; align-self: flex-end; border-bottom-right-radius: 2px; }
-  .ai-message { background-color: var(--chat-bg); color: var(--text-color); align-self: flex-start; border-bottom-left-radius: 2px; border: 1px solid #334155; }
-  
-  .message img { max-width: 100%; border-radius: 8px; margin-top: 8px; display: block; }
-  .file-chip { background: rgba(0,0,0,0.2); padding: 6px 10px; border-radius: 6px; font-size: 12px; margin-bottom: 6px; display: inline-block; }
+  body {
+    background-color: var(--bg-color);
+    color: var(--text-color);
+    height: 100vh;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
 
-  /* Khu vực xem trước file trước khi gửi */
-  #preview-container { padding: 8px 16px; background: #111827; display: none; align-items: center; gap: 8px; border-top: 1px solid #374151; }
-  .preview-item { position: relative; max-height: 60px; border-radius: 4px; overflow: hidden; border: 1px solid #4b5563; display: flex; align-items: center; padding: 4px 8px; background: #1f2937; font-size: 12px; }
-  .preview-item img { height: 40px; width: auto; border-radius: 4px; }
-  .remove-file { background: red; color: white; border: none; border-radius: 50%; width: 18px; height: 18px; font-size: 10px; cursor: pointer; margin-left: 8px; }
+  #chat-container {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
 
-  /* Khung nhập liệu */
-  #input-container { padding: 12px; background-color: var(--chat-bg); display: flex; align-items: center; gap: 8px; border-top: 1px solid #334155; }
-  
-  /* Nút thêm file */
-  #file-btn { background: none; border: none; color: #94a3b8; font-size: 22px; cursor: pointer; padding: 4px; display: flex; align-items: center; justify-content: center; }
-  #file-btn:hover { color: white; }
+  .message {
+    max-width: min(85%, 780px);
+    padding: 12px 16px;
+    border-radius: 12px;
+    line-height: 1.5;
+    word-wrap: break-word;
+    font-size: 14px;
+  }
+
+  .user-message {
+    background-color: var(--accent-color);
+    color: #ffffff;
+    align-self: flex-end;
+    border-bottom-right-radius: 2px;
+  }
+
+  .ai-message {
+    background-color: var(--chat-bg);
+    color: var(--text-color);
+    align-self: flex-start;
+    border-bottom-left-radius: 2px;
+    border: 1px solid var(--border-color);
+  }
+
+  .ai-message p { margin-bottom: 8px; }
+  .ai-message p:last-child { margin-bottom: 0; }
+  .ai-message pre {
+    background: #0f172a;
+    padding: 10px;
+    border-radius: 8px;
+    overflow-x: auto;
+    margin: 8px 0;
+  }
+  .ai-message code { font-family: Consolas, Monaco, monospace; font-size: 13px; }
+
+  .message img {
+    max-width: 100%;
+    border-radius: 8px;
+    margin-top: 8px;
+    display: block;
+  }
+
+  .file-chip {
+    background: rgba(0, 0, 0, 0.25);
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    margin-bottom: 6px;
+    display: inline-block;
+  }
+
+  /* Vùng ngoài chừa khoảng trống né nút "i" (trái) và nút Edit/bút chì (phải) của Google Sites */
+  .composer-outer,
+  #input-container {
+    width: 100%;
+    padding: 8px 78px 8px 58px;
+    padding-left: calc(58px + env(safe-area-inset-left));
+    padding-right: calc(78px + env(safe-area-inset-right));
+    padding-bottom: calc(8px + env(safe-area-inset-bottom));
+    background-color: var(--chat-bg);
+    border-top: 1px solid var(--border-color);
+    flex-shrink: 0;
+  }
+
+  #preview-container {
+    width: 100%;
+    max-width: 720px;
+    margin: 0 auto 8px auto;
+    padding: 6px 10px;
+    background: var(--panel-bg);
+    display: none;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    border-radius: 10px;
+    border: 1px solid #374151;
+  }
+
+  .preview-item {
+    position: relative;
+    max-height: 56px;
+    border-radius: 6px;
+    overflow: hidden;
+    border: 1px solid #4b5563;
+    display: flex;
+    align-items: center;
+    padding: 4px 8px;
+    background: #1f2937;
+    font-size: 12px;
+  }
+
+  .preview-item img {
+    height: 36px;
+    width: auto;
+    border-radius: 4px;
+  }
+
+  .remove-file {
+    background: #ef4444;
+    color: #ffffff;
+    border: none;
+    border-radius: 50%;
+    width: 18px;
+    height: 18px;
+    font-size: 10px;
+    cursor: pointer;
+    margin-left: 8px;
+  }
+
+  /* Thu hẹp và căn giữa dòng chat vào khoảng trống giữa 2 nút nổi */
+  .composer-inner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    max-width: 720px;
+    margin: 0 auto;
+  }
+
+  #file-btn {
+    background: none;
+    border: none;
+    color: #94a3b8;
+    font-size: 22px;
+    cursor: pointer;
+    padding: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  #file-btn:hover { color: #ffffff; }
   #file-input { display: none; }
 
-  #user-input { flex: 1; background-color: var(--input-bg); border: 1px solid #475569; color: white; padding: 10px 14px; border-radius: 20px; outline: none; font-size: 14px; resize: none; max-height: 120px; }
+  #user-input {
+    flex: 1;
+    min-width: 0;
+    background-color: var(--input-bg);
+    border: 1px solid #475569;
+    color: #ffffff;
+    padding: 10px 14px;
+    border-radius: 20px;
+    outline: none;
+    font-size: 14px;
+    resize: none;
+    max-height: 120px;
+  }
+
   #user-input:focus { border-color: var(--accent-color); }
 
-  #send-btn { background-color: var(--accent-color); color: white; border: none; border-radius: 50%; width: 38px; height: 38px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
-  #send-btn:hover { opacity: 0.9; }
+  #send-btn {
+    background-color: var(--accent-color);
+    color: #ffffff;
+    border: none;
+    border-radius: 50%;
+    width: 38px;
+    height: 38px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+
+  #send-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+  @media (max-width: 480px) {
+    .composer-outer,
+    #input-container {
+      padding: 7px 68px 7px 48px;
+    }
+    .composer-inner {
+      max-width: 100%;
+      gap: 6px;
+    }
+    #user-input {
+      padding: 9px 12px;
+      font-size: 13.5px;
+    }
+  }
 </style>
 </head>
 <body>
@@ -55,83 +232,62 @@
     <div class="message ai-message">Xin chào! Tôi có thể giúp gì cho bạn hôm nay? Bạn có thể nhập văn bản hoặc tải lên hình ảnh/tài liệu.</div>
   </div>
 
-  <!-- Khu vực hiển thị file đính kèm trước khi gửi -->
-  <div id="preview-container"></div>
-
-  <div id="input-container">
-    <input type="file" id="file-input" multiple accept="image/*,.pdf,.txt,.doc,.docx,.csv,.xlsx">
-    <button id="file-btn" title="Thêm ảnh hoặc tài liệu">+</button>
-    
-    <textarea id="user-input" rows="1" placeholder="Nhắn tin cho Gemini..."></textarea>
-    <button id="send-btn" title="Gửi">➤</button>
+  <div class="composer-outer" id="input-container">
+    <div id="preview-container"></div>
+    <div class="composer-inner">
+      <input type="file" id="file-input" multiple accept="image/*,.pdf,.txt,.doc,.docx,.csv,.xlsx">
+      <button type="button" id="file-btn" title="Thêm ảnh hoặc tài liệu">+</button>
+      <textarea id="user-input" rows="1" placeholder="Nhắn tin cho Gemini..."></textarea>
+      <button type="button" id="send-btn" title="Gửi">➤</button>
+    </div>
   </div>
 
-  <!-- Nhập SDK Google Generative AI -->
-  <script type="importmap">
-    {
-      "imports": {
-        "@google/genai": "https://esm.run/@google/genai"
-      }
-    }
-  </script>
+  <script>
+    const GEMINI_PROXY_URL = "https://gemini-proxy-vercel-9rgp0rji9-bqlphuonganphu.vercel.app/api/gemini";
 
-  <script type="module">
-    import { GoogleGenAI } from "@google/genai";
+    const chatContainer = document.getElementById("chat-container");
+    const userInput = document.getElementById("user-input");
+    const sendBtn = document.getElementById("send-btn");
+    const fileBtn = document.getElementById("file-btn");
+    const fileInput = document.getElementById("file-input");
+    const previewContainer = document.getElementById("preview-container");
 
-    // Lấy API Key từ URL (?key=...)
-    const urlParams = new URLSearchParams(window.location.search);
-    const apiKey = urlParams.get('key');
+    let selectedFiles = [];
+    let chatHistory = [];
 
-    if (!apiKey) {
-      alert("Thiếu API Key trong đường dẫn URL!");
-    }
+    fileBtn.addEventListener("click", () => fileInput.click());
 
-    const ai = new GoogleGenAI({ apiKey: apiKey });
-    
-    const chatContainer = document.getElementById('chat-container');
-    const userInput = document.getElementById('user-input');
-    const sendBtn = document.getElementById('send-btn');
-    const fileBtn = document.getElementById('file-btn');
-    const fileInput = document.getElementById('file-input');
-    const previewContainer = document.getElementById('preview-container');
-
-    let selectedFiles = []; // Mưu lưu trữ các file người dùng chọn
-
-    // Xử lý sự kiện bấm nút +
-    fileBtn.addEventListener('click', () => fileInput.click());
-
-    // Khi chọn file
-    fileInput.addEventListener('change', (e) => {
-      const files = Array.from(e.target.files);
+    fileInput.addEventListener("change", (e) => {
+      const files = Array.from(e.target.files || []);
       selectedFiles = selectedFiles.concat(files);
       renderPreviews();
-      fileInput.value = ''; // Reset input
+      fileInput.value = "";
     });
 
-    // Hiển thị danh sách file chuẩn bị gửi
     function renderPreviews() {
-      previewContainer.innerHTML = '';
+      previewContainer.innerHTML = "";
       if (selectedFiles.length === 0) {
-        previewContainer.style.display = 'none';
+        previewContainer.style.display = "none";
         return;
       }
-      previewContainer.style.display = 'flex';
+      previewContainer.style.display = "flex";
 
       selectedFiles.forEach((file, index) => {
-        const item = document.createElement('div');
-        item.className = 'preview-item';
-        
-        if (file.type.startsWith('image/')) {
-          const img = document.createElement('img');
+        const item = document.createElement("div");
+        item.className = "preview-item";
+
+        if (file.type.startsWith("image/")) {
+          const img = document.createElement("img");
           img.src = URL.createObjectURL(file);
           item.appendChild(img);
         } else {
           item.appendChild(document.createTextNode(file.name));
         }
 
-        const removeBtn = document.createElement('button');
-        removeBtn.className = 'remove-file';
-        removeBtn.textContent = '✕';
+        const removeBtn = document.createElement("button");
+        removeBtn.type = "button";
+        removeBtn.className = "remove-file";
+        removeBtn.textContent = "✕";
         removeBtn.onclick = () => {
           selectedFiles.splice(index, 1);
           renderPreviews();
@@ -142,111 +298,116 @@
       });
     }
 
-    // Chuyển đổi File sang định dạng mà Gemini API hiểu (Generative Part)
-    async function fileToGenerativePart(file) {
-      return new Promise((resolve, reject) => {
+    async function filesToPayloads(files) {
+      return Promise.all(files.map(file => new Promise((resolve, reject) => {
         const reader = new FileReader();
-        reader.onloadend = () => {
-          const base64Data = reader.result.split(',')[1];
-          resolve({
-            inlineData: {
-              data: base64Data,
-              mimeType: file.type
-            },
-          });
+        reader.onload = () => {
+          const base64 = String(reader.result || "").split(",")[1] || "";
+          resolve({ name: file.name, mimeType: file.type || "application/octet-stream", data: base64 });
         };
         reader.onerror = reject;
         reader.readAsDataURL(file);
-      });
+      })));
     }
 
-    // Hàm gửi tin nhắn
+    function appendUserMessage(text, files) {
+      const msg = document.createElement("div");
+      msg.className = "message user-message";
+
+      files.forEach(file => {
+        if (file.type.startsWith("image/")) {
+          const img = document.createElement("img");
+          img.src = URL.createObjectURL(file);
+          msg.appendChild(img);
+        } else {
+          const chip = document.createElement("div");
+          chip.className = "file-chip";
+          chip.textContent = "📎 " + file.name;
+          msg.appendChild(chip);
+        }
+      });
+
+      if (text) {
+        const div = document.createElement("div");
+        div.textContent = text;
+        msg.appendChild(div);
+      }
+
+      chatContainer.appendChild(msg);
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+    }
+
+    function appendAiMessage(text, isError = false) {
+      const msg = document.createElement("div");
+      msg.className = "message ai-message";
+      if (isError) {
+        msg.style.color = "#ef4444";
+        msg.textContent = "Lỗi: " + text;
+      } else if (window.marked && typeof window.marked.parse === "function") {
+        msg.innerHTML = window.marked.parse(text);
+      } else {
+        msg.textContent = text;
+      }
+      chatContainer.appendChild(msg);
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+      return msg;
+    }
+
     async function handleSendMessage() {
       const text = userInput.value.trim();
       if (!text && selectedFiles.length === 0) return;
-      if (!apiKey) {
-        alert("Vui lòng cung cấp API Key hợp lệ qua tham số ?key=");
-        return;
-      }
 
-      // 1. Hiển thị tin nhắn của User lên khung chat
-      let userHtml = `<div class="message user-message">`;
-      selectedFiles.forEach(file => {
-        if (file.type.startsWith('image/')) {
-          userHtml += `<img src="${URL.createObjectURL(file)}">`;
-        } else {
-          userHtml += `<div class="file-chip">📎 ${file.name}</div>`;
-        }
-      });
-      if (text) userHtml += `<div>${escapeHtml(text)}</div>`;
-      userHtml += `</div>`;
-      chatContainer.innerHTML += userHtml;
-
-      // Lưu trữ file và text tạm để gửi
       const currentFiles = [...selectedFiles];
-      const currentText = text;
+      appendUserMessage(text, currentFiles);
 
-      // Clear input và preview
-      userInput.value = '';
+      userInput.value = "";
       selectedFiles = [];
       renderPreviews();
-      chatContainer.scrollTop = chatContainer.scrollHeight;
+      sendBtn.disabled = true;
 
-      // 2. Chuẩn bị nội dung gửi đi cho Gemini API
+      const loadingMsg = appendAiMessage("Gemini đang suy nghĩ...");
+
       try {
-        // Hiển thị trạng thái đang trả lời
-        const loadingId = 'loading-' + Date.now();
-        chatContainer.innerHTML += `<div id="${loadingId}" class="message ai-message">Gemini đang suy nghĩ...</div>`;
-        chatContainer.scrollTop = chatContainer.scrollHeight;
+        const attachments = await filesToPayloads(currentFiles);
+        const promptForProxy = attachments.length > 0
+          ? `${text || "Phân tích tệp đính kèm"}\n(Đính kèm: ${attachments.map(a => a.name).join(", ")})`
+          : text;
 
-        let contentParts = [];
-        
-        // Đưa các file vào danh sách gửi
-        for (const file of currentFiles) {
-          const filePart = await fileToGenerativePart(file);
-          contentParts.push(filePart);
-        }
-        
-        // Đưa text vào danh sách gửi
-        if (currentText) {
-          contentParts.push(currentText);
-        }
-
-        // Gọi Gemini API (Sử dụng model flash nhanh và hỗ trợ đa phương thức tốt)
-        const response = await ai.models.generateContent({
-          model: 'gemini-2.5-flash',
-          contents: contentParts,
+        const res = await fetch(GEMINI_PROXY_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: promptForProxy,
+            history: chatHistory.slice(-12),
+            attachments
+          })
         });
 
-        // Xóa thông báo đang chờ
-        document.getElementById(loadingId).remove();
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
 
-        // Hiển thị kết quả từ Gemini
-        const aiReply = response.text;
-        chatContainer.innerHTML += `<div class="message ai-message">${marked.parse(aiReply)}</div>`;
-        chatContainer.scrollTop = chatContainer.scrollHeight;
+        const reply = String(data.reply || data.text || "(Không có phản hồi)");
+        loadingMsg.remove();
+        appendAiMessage(reply);
 
+        chatHistory.push({ role: "user", text: promptForProxy });
+        chatHistory.push({ role: "model", text: reply });
       } catch (error) {
-        console.error(error);
-        const loadingEl = document.querySelector(`[id^='loading-']`);
-        if (loadingEl) loadingEl.remove();
-        chatContainer.innerHTML += `<div class="message ai-message" style="color: #ef4444;">Lỗi: ${error.message}</div>`;
-        chatContainer.scrollTop = chatContainer.scrollHeight;
+        loadingMsg.remove();
+        appendAiMessage(error.message || "Không thể kết nối máy chủ", true);
+      } finally {
+        sendBtn.disabled = false;
+        userInput.focus();
       }
     }
 
-    // Sự kiện click nút gửi và phím Enter
-    sendBtn.addEventListener('click', handleSendMessage);
-    userInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.shiftKey) {
+    sendBtn.addEventListener("click", handleSendMessage);
+    userInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();
         handleSendMessage();
       }
     });
-
-    function escapeHtml(text) {
-      return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    }
   </script>
 </body>
 </html>
