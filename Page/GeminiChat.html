@@ -163,13 +163,14 @@
     padding: 0;
   }
 
-  /* Thu gọn thanh nhập & nút gửi, chừa khoảng trống bên phải tránh nút nổi của Google Sites */
+  /* Chừa khoảng trống cả bên trái (nút i) lẫn bên phải (nút bút chì) của Google Sites */
   .composer {
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 8px 64px 8px 10px;
-    padding-right: calc(64px + env(safe-area-inset-right));
+    gap: 8px;
+    padding: 8px 72px 8px 54px;
+    padding-left: calc(54px + env(safe-area-inset-left));
+    padding-right: calc(72px + env(safe-area-inset-right));
     padding-bottom: calc(8px + env(safe-area-inset-bottom));
     background: var(--panel-2);
     border-top: 1px solid var(--border);
@@ -260,7 +261,7 @@
     .messages { padding: 10px; }
     .msg-row { max-width: 94%; }
     .msg-bubble, .composer textarea { font-size: 14.5px; }
-    .composer { padding: 7px 56px 7px 8px; gap: 5px; }
+    .composer { padding: 7px 64px 7px 46px; gap: 6px; }
     .send-btn { padding: 0 11px; font-size: 14px; }
   }
 </style>
@@ -413,8 +414,7 @@
       try {
         if (!GEMINI_PROXY_URL) {
           throw new Error(
-            "Chưa cấu hình GEMINI_PROXY_URL trong Page/GeminiChat.html. " +
-            "Hãy trỏ tới Cloudflare Worker / backend có gắn GEMINI_API_KEY."
+            "Chưa cấu hình GEMINI_PROXY_URL trong Page/GeminiChat.html."
           );
         }
 
