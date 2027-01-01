@@ -5000,7 +5000,12 @@
         for (const [layerName, features] of sortedDxfEntries) {
           const color = LAYER_PALETTE[colorIdx++ % LAYER_PALETTE.length];
           const geojson = { type: 'FeatureCollection', features };
-          const layer = createGeoJsonLayer(geojson, color).addTo(map);
+          const textCount = features.filter(f => f.properties && f.properties._isText).length;
+          const isTextLayer = features.length > 0 && (textCount === features.length || textCount / features.length >= 0.7);
+          const layer = createGeoJsonLayer(geojson, color);
+          if (!isTextLayer) {
+            layer.addTo(map);
+          }
           const b = layer.getBounds();
           if (b.isValid()) totalBounds.extend(b);
 
@@ -5009,7 +5014,7 @@
             name: `${layerName} (${features.length})`,
             color: color,
             type: 'vector',
-            visible: true,
+            visible: !isTextLayer,
             layer: layer
           });
         }
@@ -5025,7 +5030,7 @@
           opacity: Math.round(currentOpacity * 100),
           name: fileName.replace(/\.dxf$/i, ''),
           rawFileName: fileName,
-          visible: true,
+          visible: subLayers.some(s => s.visible),
           collapsed: false,
           bounds: totalBounds,
           blobUrls: [],
