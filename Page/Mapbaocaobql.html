@@ -4436,7 +4436,7 @@
       saveAllFileConfigs(configs);
     }
 
-    function applySavedConfigToDataset(ds) {
+    function applySavedConfigToDataset(ds, options = {}) {
       const configs = loadAllFileConfigs();
       const saved = configs[getDatasetConfigKey(ds)];
       if (!saved) return false;
@@ -4453,6 +4453,11 @@
         const mapNorm = saved.subLayersNorm || {};
         const mapIdx = saved.subLayersIdx || {};
         ds.subLayers.forEach((sub, idx) => {
+          if (options.forceHideTextLayers && sub._isTextLayer) {
+            sub.visible = false;
+            if (map.hasLayer(sub.layer)) map.removeLayer(sub.layer);
+            return;
+          }
           const normKey = normalizeSubLayerKey(sub.name);
           let resolvedVis = null;
           if (typeof mapExact[sub.name] === "boolean") {
@@ -4821,7 +4826,7 @@
         .trim();
     }
 
-    async function processDxfFile(fileName, dxfText, silentRestore = false, autoOpenPanel = !silentRestore) {
+    async function processDxfFile(fileName, dxfText, silentRestore = false, autoOpenPanel = !silentRestore, forceHideTextLayers = false) {
       setLoading(true, `⏳ Đang đọc file DXF "${fileName}"...`, "Đang chuyển tọa độ VN-2000 Gia Lai...");
       await yieldUI();
 
@@ -5009,12 +5014,15 @@
           const b = layer.getBounds();
           if (b.isValid()) totalBounds.extend(b);
 
+          const initialVisible = forceHideTextLayers ? false : !isTextLayer;
+          if (forceHideTextLayers && map.hasLayer(layer)) map.removeLayer(layer);
           subLayers.push({
             id: 'sub_' + (idCounter++),
             name: `${layerName} (${features.length})`,
             color: color,
             type: 'vector',
-            visible: !isTextLayer,
+            visible: initialVisible,
+            _isTextLayer: isTextLayer,
             layer: layer
           });
         }
@@ -5037,7 +5045,16 @@
           subLayers: subLayers
         };
 
-        applySavedConfigToDataset(dataset);
+        applySavedConfigToDataset(dataset, { forceHideTextLayers });
+        if (forceHideTextLayers) {
+          dataset.subLayers.forEach(sub => {
+            if (sub._isTextLayer) {
+              sub.visible = false;
+              if (map.hasLayer(sub.layer)) map.removeLayer(sub.layer);
+            }
+          });
+          dataset.visible = dataset.subLayers.some(s => s.visible);
+        }
         mapDatasets.push(dataset);
         saveDatasetConfig(dataset);
         renderLayerPanel();
@@ -5793,7 +5810,7 @@
           await processCadViaBackend(file);
         } else if (lower.endsWith('.dxf')) {
           const text = await file.text();
-          const dsId = await processDxfFile(file.name, text);
+          const dsId = await processDxfFile(file.name, text, false, true, true);
           if (dsId) await saveImportedFileToDB(file.name, '.dxf', text);
         } else if (lower.endsWith('.geojson') || lower.endsWith('.json')) {
           const text = await file.text();
