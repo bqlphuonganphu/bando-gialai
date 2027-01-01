@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Quản lý tiến độ dự án PTQĐ - Phường An Phú</title>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --card: #ffffff;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --primary: #1d4ed8;
+    --primary-soft: #eff6ff;
+    --word: #2563eb;
+    --excel: #15803d;
+    --ok: #15803d;
+    --ok-bg: #dcfce7;
+    --warn: #b45309;
+    --warn-bg: #fef3c7;
+    --bad: #b91c1c;
+    --bad-bg: #fee2e2;
+    --na: #475569;
+    --na-bg: #f1f5f9;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", Roboto, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .wrap { max-width: 1380px; margin: 0 auto; padding: 14px; }
+  .topbar {
+    background: linear-gradient(135deg, #0f172a, #1e3a8a);
+    color: #fff;
+    border-radius: 12px;
+    padding: 16px 18px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .topbar h1 { margin: 0; font-size: 18px; font-weight: 700; }
+  .topbar p { margin: 4px 0 0; font-size: 12.5px; color: #cbd5e1; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button, select, input, textarea {
+    font: inherit;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    padding: 7px 11px;
+    background: #fff;
+    color: var(--ink);
+  }
+  button { cursor: pointer; font-weight: 600; transition: .15s; }
+  button:hover:not(:disabled) { filter: brightness(0.95); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .btn-word { background: var(--word); color: #fff; border-color: var(--word); }
+  .btn-excel { background: var(--excel); color: #fff; border-color: var(--excel); }
+  .btn-undo { background: #f59e0b; color: #0f172a; border-color: #fbbf24; }
+  .btn-sm { padding: 5px 9px; font-size: 12px; }
+  .btn-group { display: flex; flex-wrap: wrap; gap: 5px; }
+
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  .tab { background: var(--card); border: 1px solid var(--line); color: var(--muted); }
+  .tab.active { background: var(--primary-soft); color: var(--primary); border-color: #93c5fd; }
+
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .kpi .lbl { font-size: 11.5px; color: var(--muted); font-weight: 600; text-transform: uppercase; }
+  .kpi .val { font-size: 22px; font-weight: 800; margin-top: 4px; color: var(--primary); }
+
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px;
+  }
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .toolbar-left { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; min-width: 1140px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  th { background: #f8fafc; font-size: 12px; color: #334155; position: sticky; top: 0; z-index: 1; }
+  tr:hover td { background: #fafcff; }
+
+  .col-name { min-width: 240px; max-width: 320px; }
+  .col-addr { min-width: 250px; max-width: 340px; }
+  .cell-area {
+    width: 100%;
+    min-height: 54px;
+    resize: vertical;
+    padding: 6px 8px;
+    background: #fffbeb;
+    border-color: #fde68a;
+    font-size: 12.5px;
+    line-height: 1.38;
+    white-space: normal;
+    word-break: break-word;
+  }
+  .date-input { width: 132px; padding: 5px 6px; background: #fffbeb; border-color: #fde68a; font-size: 12.5px; }
+  .sel-small { padding: 5px 6px; font-size: 12.5px; }
+  .bar { height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-top: 4px; }
+  .bar > i { display: block; height: 100%; background: var(--primary); }
+
+  .badge {
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .b-ok { background: var(--ok-bg); color: var(--ok); }
+  .b-warn { background: var(--warn-bg); color: var(--warn); }
+  .b-bad { background: var(--bad-bg); color: var(--bad); }
+  .b-na { background: var(--na-bg); color: var(--na); }
+
+  .meta-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+    background: #f8fafc;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px;
+  }
+  .meta-item label { display: block; font-size: 11.5px; color: var(--muted); font-weight: 600; margin-bottom: 4px; }
+  .total-row td { background: #eff6ff; font-weight: 700; }
+  .note { margin-top: 10px; font-size: 12.5px; color: var(--muted); }
+  .toast {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    background: #0f172a;
+    color: #fff;
+    padding: 9px 14px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    opacity: 0;
+    transform: translateY(8px);
+    transition: .2s;
+    pointer-events: none;
+    z-index: 99;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div>
+      <h1>QUẢN LÝ TIẾN ĐỘ DỰ ÁN PTQĐ — PHƯỜNG AN PHÚ</h1>
+      <p>Chuẩn hóa từ file 261231 • Tính WORKDAY • Xuất Word/Excel tổng hợp &amp; từng dự án • Khôi phục 1 lần trước đó</p>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn-word btn-sm" onclick="exportSummaryWord()">📄 Xuất Word tổng hợp (.doc)</button>
+      <button type="button" class="btn-excel btn-sm" onclick="exportSummaryExcel()">📊 Xuất Excel tổng hợp (.xls)</button>
+      <button type="button" class="btn-undo btn-sm" id="btn-undo" onclick="undoLastChange()" disabled title="Khôi phục về trạng thái trước 1 lần thao tác">↶ Khôi phục lần trước</button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button type="button" class="tab active" id="tab-dashboard" onclick="switchTab('dashboard')">Bảng Điều Khiển (20 DA)</button>
+    <button type="button" class="tab" id="tab-detail" onclick="switchTab('detail')">Chi tiết Dự án</button>
+    <button type="button" class="tab" id="tab-template" onclick="switchTab('template')">Quy trình mẫu (261229)</button>
+    <button type="button" class="tab" id="tab-holidays" onclick="switchTab('holidays')">Ngày nghỉ lễ 2027</button>
+  </div>
+
+  <section id="view-dashboard">
+    <div class="kpis" id="kpi-box"></div>
+    <div class="panel">
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <input type="search" id="search-input" placeholder="Tìm tên dự án, địa điểm, mã DA..." oninput="renderDashboard()" style="min-width:240px" />
+          <select id="status-filter" onchange="renderDashboard()">
+            <option value="">Tất cả trạng thái</option>
+            <option value="Chưa thực hiện">Chưa thực hiện</option>
+            <option value="Đang triển khai">Đang triển khai</option>
+            <option value="Có bước chậm">Có bước chậm</option>
+            <option value="Hoàn thành">Hoàn thành</option>
+          </select>
+        </div>
+        <div class="note" style="margin:0">Sửa ô nền vàng → tự lưu &amp; tính lại • Nhấn <b>Khôi phục lần trước</b> 1 lần để hoàn tác.</div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:46px">STT</th>
+              <th style="width:88px">Mở nhanh</th>
+              <th class="col-name">Tên dự án</th>
+              <th class="col-addr">Địa điểm / Khu đất</th>
+              <th style="width:138px">Ngày bắt đầu</th>
+              <th style="width:80px">B14?</th>
+              <th style="width:100px">HT dự kiến</th>
+              <th style="width:74px">Đã xong</th>
+              <th style="width:112px">Tiến độ</th>
+              <th style="width:120px">Trạng thái</th>
+              <th style="width:122px">Xuất riêng DA</th>
+            </tr>
+          </thead>
+          <tbody id="dashboard-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-detail" class="hidden">
+    <div class="panel">
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <button type="button" class="btn-primary btn-sm" onclick="switchTab('dashboard')">⬅ Về Bảng Điều Khiển</button>
+          <select id="project-select" onchange="selectProject(this.value)"></select>
+        </div>
+        <div class="btn-group">
+          <button type="button" class="btn-word btn-sm" onclick="exportProjectWord(currentProjectIdx)">📄 Xuất Word (.doc)</button>
+          <button type="button" class="btn-excel btn-sm" onclick="exportProjectExcel(currentProjectIdx)">📊 Xuất Excel (.xls)</button>
+        </div>
+      </div>
+      <div id="detail-summary" style="font-weight:700;color:var(--primary);margin-bottom:8px"></div>
+      <div class="meta-grid" id="detail-meta"></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:48px">STT</th>
+              <th style="width:92px">Giai đoạn</th>
+              <th style="width:115px">Bước</th>
+              <th>Nội dung công việc chi tiết</th>
+              <th style="width:150px">Cơ quan chủ trì</th>
+              <th style="width:82px">Ngày LV</th>
+              <th style="width:108px">Bắt đầu</th>
+              <th style="width:108px">Kết thúc</th>
+              <th style="width:145px">Trạng thái</th>
+            </tr>
+          </thead>
+          <tbody id="detail-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-template" class="hidden">
+    <div class="panel">
+      <h3 style="margin:0 0 10px">Kho dữ liệu gốc: Quy trình 14 bước đấu giá đất ở (Mẫu 261229 v2.1)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:48px">STT</th>
+              <th style="width:110px">Bước</th>
+              <th>Nội dung công việc</th>
+              <th style="width:76px">Ngày LV</th>
+              <th style="width:220px">Sản phẩm đầu ra</th>
+              <th style="width:220px">Căn cứ pháp lý</th>
+            </tr>
+          </thead>
+          <tbody id="template-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-holidays" class="hidden">
+    <div class="panel">
+      <h3 style="margin:0 0 10px">Danh mục ngày nghỉ lễ, Tết 2027 (dùng cho tính WORKDAY)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:60px">STT</th>
+              <th style="width:140px">Ngày nghỉ</th>
+              <th>Ghi chú dịp lễ</th>
+            </tr>
+          </thead>
+          <tbody id="holidays-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const STORAGE_KEY = "PTQD_ANPHU_261231_V4";
+const UNDO_KEY = "PTQD_ANPHU_261231_UNDO_V4";
+const STATUS_OPTIONS = ["Chưa thực hiện", "Đang thực hiện", "Hoàn thành", "Chậm tiến độ", "Không áp dụng"];
+
+const HOLIDAYS = [
+  ["2027-01-01", "Tết Dương lịch"],
+  ["2027-02-05", "Nghỉ Tết Nguyên đán (29 Tết - dự kiến)"],
+  ["2027-02-08", "Nghỉ Tết Nguyên đán (Mùng 3 Tết)"],
+  ["2027-02-09", "Nghỉ Tết Nguyên đán (Mùng 4 Tết)"],
+  ["2027-02-10", "Nghỉ Tết Nguyên đán (Mùng 5 Tết)"],
+  ["2027-02-11", "Nghỉ Tết Nguyên đán (bù)"],
+  ["2027-04-16", "Giỗ Tổ Hùng Vương (10/3 ÂL - dự kiến)"],
+  ["2027-04-30", "Ngày Giải phóng miền Nam 30/4"],
+  ["2027-05-03", "Nghỉ bù Ngày Quốc tế Lao động 1/5"],
+  ["2027-09-02", "Quốc khánh 2/9"],
+  ["2027-09-03", "Nghỉ Quốc khánh (liền kề)"]
+];
+const HOLIDAY_SET = new Set(HOLIDAYS.map(h => h[0]));
+
+const STEPS = [
+  { stt:1, phase:"Giai đoạn 1", step:"Bước 1", days:15, lead:"Phòng Nông nghiệp, Hạ tầng và Đô thị",
+    desc:"Rà soát quỹ đất ở công, hoàn thành bồi thường GPMB; lập, thẩm định và công bố Danh mục, Kế hoạch đấu giá QSDĐ ở năm 2027 cho cá nhân.",
+    output:"1. Kế hoạch & Danh mục đấu giá. 2. Hồ sơ đất sạch (GPMB). 3. Thông báo công bố công khai.",
+    legal:"Khoản 2, 5 Điều 125 Luật Đất đai; Khoản 2 Điều 22 NĐ 151/2025/NĐ-CP; NQ 66.3/NQ-CP." },
+  { stt:2, phase:"Giai đoạn 1", step:"Bước 2", days:7, lead:"Ban Quản lý phường",
+    desc:"Lập và phê duyệt dự toán kinh phí tổ chức đấu giá (đo đạc, lập quy hoạch 1/500, định giá đất, thù lao đấu giá) từ nguồn ngân sách.",
+    output:"1. Tờ trình & Bảng dự toán chi phí. 2. Quyết định phê duyệt dự toán.",
+    legal:"Luật NSNN; QĐ 2485/QĐ-UBND ngày 08/06/2026." },
+  { stt:3, phase:"Giai đoạn 1", step:"Bước 3", days:25, lead:"Ban Quản lý phường (thuê tư vấn)",
+    desc:"Lập, thẩm định, phê duyệt Quy hoạch chi tiết 1/500 (hoặc quy hoạch TMB phân lô đất ở) và Đo đạc địa chính, lập mảnh trích đo/trích lục thửa đất.",
+    output:"1. QĐ phê duyệt QHCT 1/500 hoặc TMB. 2. Mảnh trích đo VN-2000 từng lô.",
+    legal:"Điểm c khoản 2 Điều 125 Luật Đất đai; Khoản 6 Điều 4 NQ 254/2025/QH15; QĐ 104/2026/QĐ-UBND." },
+  { stt:4, phase:"Giai đoạn 1", step:"Bước 4", days:5, lead:"Phòng Nông nghiệp, Hạ tầng và Đô thị",
+    desc:"Kiểm tra hiện trạng, nghiệm thu hạ tầng kỹ thuật kết nối (đường giao thông, điện, nước) và xác nhận khu đất đủ điều kiện đưa ra đấu giá.",
+    output:"1. Biên bản kiểm tra & nghiệm thu HTKT. 2. Văn bản xác nhận đủ điều kiện đấu giá.",
+    legal:"Điểm a khoản 2 Điều 125 Luật Đất đai." },
+  { stt:5, phase:"Giai đoạn 2", step:"Bước 5", days:10, lead:"Ban Quản lý phường",
+    desc:"Lập, thẩm định và trình phê duyệt Phương án đấu giá QSDĐ ở thu tiền sử dụng đất cho cá nhân (vị trí, diện tích, đối tượng, bước giá, tiền đặt trước).",
+    output:"1. Tờ trình phê duyệt Phương án. 2. QĐ phê duyệt Phương án đấu giá.",
+    legal:"Điểm d khoản 2, điểm c khoản 5 Điều 125 & Điều 229 Luật Đất đai; NĐ 151/2025/NĐ-CP." },
+  { stt:6, phase:"Giai đoạn 2", step:"Bước 6", days:15, lead:"Phòng Nông nghiệp, Hạ tầng và Đô thị",
+    desc:"Chuẩn bị hồ sơ thửa đất; tổ chức xác định, thẩm định và phê duyệt Giá khởi điểm (ghi rõ tiêu chí Bảng giá đất × Hệ số K hay giá đất cụ thể).",
+    output:"1. Hồ sơ thửa đất. 2. Phương án giá & Chứng thư. 3. QĐ phê duyệt Giá khởi điểm.",
+    legal:"Điều 159, 160, 229 Luật Đất đai; NQ 254/2025/QH15; NĐ 49/2026/NĐ-CP; QĐ 107 & 146/2026." },
+  { stt:7, phase:"Giai đoạn 2", step:"Bước 7", days:5, lead:"Phòng Nông nghiệp, Hạ tầng và Đô thị",
+    desc:"Lập hồ sơ, thẩm định và ban hành Quyết định đấu giá quyền sử dụng đất ở cho cá nhân.",
+    output:"1. Tờ trình ban hành QĐ đấu giá. 2. Quyết định đấu giá QSDĐ.",
+    legal:"Điểm b, d khoản 1 Điều 229 Luật Đất đai; NĐ 151/2025/NĐ-CP." },
+  { stt:8, phase:"Giai đoạn 2", step:"Bước 8", days:25, lead:"Ban Quản lý phường (lựa chọn, ký HĐ)",
+    desc:"Lựa chọn Tổ chức hành nghề đấu giá tài sản, ký hợp đồng dịch vụ; niêm yết công khai thông báo, bán hồ sơ, thu tiền đặt trước & xét điều kiện tham gia.",
+    output:"1. Thông báo & Biên bản chấm điểm. 2. HĐ dịch vụ & Quy chế. 3. Danh sách đủ điều kiện.",
+    legal:"Điều 229 Luật Đất đai; Luật Đấu giá tài sản (sửa đổi bởi Luật 37/2024/QH15)." },
+  { stt:9, phase:"Giai đoạn 2", step:"Bước 9", days:10, lead:"Tổ chức hành nghề đấu giá tài sản",
+    desc:"Tổ chức điều hành cuộc bán đấu giá công khai; lập biên bản kết quả; bàn giao hồ sơ đấu giá & xử lý hoàn trả tiền đặt trước.",
+    output:"1. Biên bản cuộc đấu giá. 2. Biên bản bàn giao hồ sơ. 3. Bảng đối chiếu tiền đặt trước.",
+    legal:"Khoản 6, 7 Điều 125 & Điều 229 Luật Đất đai; Luật Đấu giá tài sản." },
+  { stt:10, phase:"Giai đoạn 2", step:"Bước 10", days:5, lead:"Ban Quản lý phường (chuyển hồ sơ)",
+    desc:"Hoàn thiện hồ sơ kết quả cuộc đấu giá, thẩm định và ban hành Quyết định công nhận kết quả trúng đấu giá QSDĐ ở cho cá nhân.",
+    output:"1. Tờ trình công nhận kết quả. 2. QĐ công nhận kết quả trúng đấu giá.",
+    legal:"Khoản 3 Điều 229 Luật Đất đai; NĐ 151/2025/NĐ-CP." },
+  { stt:11, phase:"Giai đoạn 3", step:"Bước 11", days:30, lead:"Phòng Nông nghiệp, Hạ tầng và Đô thị",
+    desc:"Chuyển thông tin địa chính sang Cơ quan thuế; ban hành Thông báo nộp tiền SDĐ & LPTB; người trúng nộp tiền; đối chiếu chứng từ & xử lý vi phạm (nếu có).",
+    output:"1. Phiếu chuyển TT (Mẫu 19). 2. TB nộp tiền SDĐ. 3. Chứng từ hoàn thành NVTC.",
+    legal:"Khoản 4 Điều 229 Luật Đất đai; NĐ 50/2026/NĐ-CP; QĐ 104/2026/QĐ-UBND." },
+  { stt:12, phase:"Giai đoạn 3", step:"Bước 12", days:10, lead:"Phòng Nông nghiệp, Hạ tầng và Đô thị",
+    desc:"Trình ban hành Quyết định giao đất có thu tiền SDĐ; ký cấp Giấy chứng nhận QSDĐ; chỉnh lý hồ sơ địa chính & bàn giao đất thực địa.",
+    output:"1. QĐ giao đất (Mẫu 06). 2. Giấy chứng nhận QSDĐ. 3. Biên bản bàn giao thực địa (Mẫu 24).",
+    legal:"Khoản 5, 6 Điều 229 & Điều 123 Luật Đất đai; QĐ 104/2026/QĐ-UBND." },
+  { stt:13, phase:"Giai đoạn 3", step:"Bước 13", days:10, lead:"Ban Quản lý phường",
+    desc:"Nghiệm thu, thanh quyết toán chi phí tổ chức đấu giá (đo đạc, quy hoạch, định giá, thù lao dịch vụ) và lưu trữ, số hóa hồ sơ.",
+    output:"1. QĐ phê duyệt quyết toán chi phí. 2. Biên bản bàn giao lưu trữ số hóa.",
+    legal:"Luật NSNN; quy định quản lý tài chính - lưu trữ hồ sơ đất đai." },
+  { stt:14, phase:"Giai đoạn 3", step:"Bước 14 (Dự phòng)", days:45, lead:"Phòng Nông nghiệp, Hạ tầng và Đô thị",
+    desc:"Xử lý trường hợp đấu giá không thành 02 lần do không có người tham gia: Thông báo công khai & xét duyệt giao đất không qua đấu giá cho đối tượng ưu tiên.",
+    output:"1. Thông báo tiếp nhận (30 ngày). 2. Biên bản họp Hội đồng. 3. QĐ giao đất không đấu giá & GCN.",
+    legal:"Khoản 6 Điều 125, Điều 124 Luật Đất đai; Điều 15 QĐ 104/2026/QĐ-UBND." }
+];
+
+const SEED_PROJECTS = [
+  ["DA_01","Đất lẻ, hẻm 105/10 Lạc Long Quân","Hẻm 105/10 Lạc Long Quân, tổ dân phố Âu Cơ, Phường An Phú","2027-01-04","Không"],
+  ["DA_02","Đất lẻ, hẻm 105/10 Lạc Long Quân","Hẻm 105/10 Lạc Long Quân, tổ dân phố Âu Cơ, Phường An Phú","2027-01-04","Không"],
+  ["DA_03","Khu dân cư, hẻm 105 Võ Văn Tần","Hẻm 105 Võ Văn Tần, tổ dân phố Âu Cơ, Phường An Phú","2027-02-01","Không"],
+  ["DA_04","Khu dân cư Đất công, TDP An Mỹ, phường An Phú","Tổ dân phố An Mỹ, phường An Phú","2027-03-01","Không"],
+  ["DA_05","Khu dân cư Đất hẻm Lạc Long Quân (địa chỉ 166/9 Lạc Long Quân)","Hẻm 166/9 Lạc Long Quân, tổ dân phố Đoàn Kết, phường An Phú","2027-06-04","Không"],
+  ["DA_06","Thiết chế văn hóa, thể thao tổ dân phố Âu Cơ","Đường Âu Cơ, tổ dân phố Âu Cơ, phường An Phú","2027-01-04","Không"],
+  ["DA_07","Đất đường Nguyễn Tuân","Đường Nguyễn Tuân, tổ dân phố Chư Á","2027-01-04","Không"],
+  ["DA_08","Đất QH Trạm Y tế (08/02 Đặng Thai Mai)","Hẻm 08/02 Đặng Thai Mai, tổ dân phố Thắng Lợi, phường An Phú","2027-01-04","Không"]
+];
+
+function buildDefaultState() {
+  return Array.from({ length: 20 }, (_, i) => {
+    const seed = SEED_PROJECTS[i] || [`DA_${String(i+1).padStart(2,"0")}`, `Dự án ${String(i+1).padStart(2,"0")} (Nhập tên tại đây)`, "", "2027-01-04", "Không"];
+    const statuses = STEPS.map((_, idx) => idx === 13 ? "Không áp dụng" : "Chưa thực hiện");
+    return { code: seed[0], name: seed[1], location: seed[2], start: seed[3], b14: seed[4], statuses };
+  });
+}
+
+let state = loadState();
+let undoStack = loadUndoStack();
+let currentProjectIdx = 0;
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) {}
+  return buildDefaultState();
+}
+function loadUndoStack() {
+  try {
+    const raw = localStorage.getItem(UNDO_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed.slice(-30);
+    }
+  } catch (e) {}
+  return [];
+}
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+}
+function saveUndoStack() {
+  try { localStorage.setItem(UNDO_KEY, JSON.stringify(undoStack.slice(-30))); } catch (e) {}
+}
+function pushUndo(label) {
+  undoStack.push({ label, snapshot: JSON.parse(JSON.stringify(state)) });
+  if (undoStack.length > 30) undoStack.shift();
+  saveUndoStack();
+  updateUndoButton();
+}
+function updateUndoButton() {
+  const btn = document.getElementById("btn-undo");
+  if (!btn) return;
+  if (undoStack.length > 0) {
+    const last = undoStack[undoStack.length - 1];
+    btn.disabled = false;
+    btn.textContent = `↶ Khôi phục lần trước (${undoStack.length})`;
+    btn.title = `Nhấn 1 lần để hoàn tác: ${last.label}`;
+  } else {
+    btn.disabled = true;
+    btn.textContent = "↶ Khôi phục lần trước";
+    btn.title = "Chưa có thay đổi nào để khôi phục";
+  }
+}
+function undoLastChange() {
+  if (!undoStack.length) return;
+  const last = undoStack.pop();
+  state = last.snapshot;
+  saveState();
+  saveUndoStack();
+  updateUndoButton();
+  renderDashboard();
+  if (!document.getElementById("view-detail").classList.contains("hidden")) renderDetail();
+  showToast(`Đã khôi phục 1 lần trước: ${last.label}`);
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 2400);
+}
+
+function fmtISO(d) {
+  const y = d.getFullYear(), m = String(d.getMonth()+1).padStart(2,"0"), day = String(d.getDate()).padStart(2,"0");
+  return `${y}-${m}-${day}`;
+}
+function fmtVN(iso) {
+  if (!iso) return "";
+  const [y,m,d] = iso.split("-");
+  return `${d}/${m}/${y}`;
+}
+function isWorkday(d) {
+  const dow = d.getDay();
+  if (dow === 0 || dow === 6) return false;
+  return !HOLIDAY_SET.has(fmtISO(d));
+}
+function workdayAdd(startISO, deltaDays) {
+  if (!startISO) return "";
+  const [y,m,d] = startISO.split("-").map(Number);
+  const cur = new Date(y, m-1, d);
+  let step = deltaDays >= 0 ? 1 : -1;
+  let rem = Math.abs(deltaDays);
+  while (rem > 0) {
+    cur.setDate(cur.getDate() + step);
+    if (isWorkday(cur)) rem--;
+  }
+  return fmtISO(cur);
+}
+function computeSchedule(p) {
+  const rows = [];
+  let prevEnd = "";
+  STEPS.forEach((s, i) => {
+    const start = i === 0 ? p.start : (prevEnd ? workdayAdd(prevEnd, 1) : "");
+    const end = start ? workdayAdd(start, Math.max(0, s.days - 1)) : "";
+    prevEnd = end;
+    rows.push({ ...s, start, end, status: p.statuses[i] || "Chưa thực hiện" });
+  });
+  const totalSteps = p.b14 === "Có" ? 14 : 13;
+  const doneCount = p.statuses.filter(st => st === "Hoàn thành").length;
+  const inProgCount = p.statuses.filter(st => st === "Đang thực hiện").length;
+  const lateCount = p.statuses.filter(st => st === "Chậm tiến độ").length;
+  const estEnd = p.start ? (p.b14 === "Có" ? rows[13].end : rows[12].end) : "";
+  let overall = "Chưa thực hiện";
+  if (lateCount > 0) overall = "Có bước chậm";
+  else if (doneCount >= totalSteps) overall = "Hoàn thành";
+  else if (doneCount + inProgCount > 0) overall = "Đang triển khai";
+  return { rows, totalSteps, doneCount, progress: totalSteps ? doneCount / totalSteps : 0, estEnd, overall };
+}
+
+function getKPIStats() {
+  const metrics = state.map(computeSchedule);
+  const total = state.length;
+  const done = metrics.filter(m => m.overall === "Hoàn thành").length;
+  const active = metrics.filter(m => m.progress > 0 && m.progress < 1).length;
+  const stepsDone = metrics.reduce((a, m) => a + m.doneCount, 0);
+  const avg = total ? (metrics.reduce((a, m) => a + m.progress, 0) / total * 100).toFixed(1) : "0.0";
+  return { metrics, total, done, active, stepsDone, avg };
+}
+
+function badgeClass(status) {
+  if (status === "Hoàn thành") return "b-ok";
+  if (status === "Đang triển khai" || status === "Đang thực hiện") return "b-warn";
+  if (status === "Có bước chậm" || status === "Chậm tiến độ") return "b-bad";
+  return "b-na";
+}
+
+function safeFileName(str) {
+  return String(str || "du_an")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d").replace(/Đ/g, "D")
+    .replace(/[^a-zA-Z0-9_-]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 50);
+}
+
+function switchTab(tab) {
+  ["dashboard","detail","template","holidays"].forEach(t => {
+    document.getElementById("view-" + t).classList.toggle("hidden", t !== tab);
+    document.getElementById("tab-" + t).classList.toggle("active", t === tab);
+  });
+  if (tab === "dashboard") renderDashboard();
+  if (tab === "detail") renderDetail();
+}
+
+function openProject(idx) {
+  currentProjectIdx = idx;
+  switchTab("detail");
+}
+function selectProject(val) {
+  currentProjectIdx = Number(val);
+  renderDetail();
+}
+
+function renderKPIs(stats) {
+  document.getElementById("kpi-box").innerHTML = `
+    <div class="kpi"><div class="lbl">Dự án đang quản lý</div><div class="val">${stats.total}</div></div>
+    <div class="kpi"><div class="lbl">Dự án đã hoàn thành</div><div class="val">${stats.done}</div></div>
+    <div class="kpi"><div class="lbl">Dự án đang triển khai</div><div class="val">${stats.active}</div></div>
+    <div class="kpi"><div class="lbl">Tổng bước đã xong</div><div class="val">${stats.stepsDone}</div></div>
+    <div class="kpi"><div class="lbl">Tiến độ trung bình</div><div class="val">${stats.avg}%</div></div>
+  `;
+}
+
+function calcAreaRows(txt, minRows = 2) {
+  const lines = String(txt || "").split("\n").length;
+  const approx = Math.ceil(String(txt || "").length / 36);
+  return Math.max(minRows, lines, Math.min(5, approx));
+}
+
+function renderDashboard() {
+  const q = (document.getElementById("search-input").value || "").toLowerCase().trim();
+  const sf = document.getElementById("status-filter").value;
+  const stats = getKPIStats();
+  renderKPIs(stats);
+
+  const tbody = document.getElementById("dashboard-body");
+  tbody.innerHTML = state.map((p, i) => {
+    const m = stats.metrics[i];
+    const matchQ = !q || `${p.code} ${p.name} ${p.location}`.toLowerCase().includes(q);
+    const matchS = !sf || m.overall === sf;
+    if (!matchQ || !matchS) return "";
+    const pct = Math.round(m.progress * 100);
+    return `
+      <tr>
+        <td>${i + 1}</td>
+        <td><button type="button" class="btn-primary btn-sm" onclick="openProject(${i})">${p.code} ↗</button></td>
+        <td class="col-name"><textarea class="cell-area" rows="${calcAreaRows(p.name, 2)}" onchange="updateField(${i},'name',this.value)">${escapeHtml(p.name)}</textarea></td>
+        <td class="col-addr"><textarea class="cell-area" rows="${calcAreaRows(p.location, 2)}" onchange="updateField(${i},'location',this.value)">${escapeHtml(p.location)}</textarea></td>
+        <td><input type="date" class="date-input" value="${p.start}" onchange="updateField(${i},'start',this.value)" /></td>
+        <td>
+          <select class="sel-small" onchange="updateField(${i},'b14',this.value)">
+            <option value="Không" ${p.b14==="Không"?"selected":""}>Không</option>
+            <option value="Có" ${p.b14==="Có"?"selected":""}>Có</option>
+          </select>
+        </td>
+        <td>${fmtVN(m.estEnd)}</td>
+        <td>${m.doneCount}/${m.totalSteps}</td>
+        <td>${pct}%<div class="bar"><i style="width:${pct}%"></i></div></td>
+        <td><span class="badge ${badgeClass(m.overall)}">${m.overall}</span></td>
+        <td>
+          <div class="btn-group">
+            <button type="button" class="btn-word btn-sm" title="Xuất Word dự án ${p.code}" onclick="exportProjectWord(${i})">Word</button>
+            <button type="button" class="btn-excel btn-sm" title="Xuất Excel dự án ${p.code}" onclick="exportProjectExcel(${i})">Excel</button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join("");
+}
+
+function renderDetail() {
+  const sel = document.getElementById("project-select");
+  sel.innerHTML = state.map((p, i) => `<option value="${i}" ${i===currentProjectIdx?"selected":""}>${p.code} — ${escapeHtml(p.name)}</option>`).join("");
+
+  const p = state[currentProjectIdx];
+  const m = computeSchedule(p);
+  document.getElementById("detail-summary").textContent =
+    `Tiến độ: ${m.doneCount}/${m.totalSteps} bước (${Math.round(m.progress*100)}%) • HT dự kiến: ${fmtVN(m.estEnd)} • ${m.overall}`;
+
+  document.getElementById("detail-meta").innerHTML = `
+    <div class="meta-item"><label>Tên dự án</label><textarea class="cell-area" rows="${calcAreaRows(p.name, 2)}" onchange="updateField(${currentProjectIdx},'name',this.value);renderDetail()">${escapeHtml(p.name)}</textarea></div>
+    <div class="meta-item"><label>Địa điểm / Khu đất</label><textarea class="cell-area" rows="${calcAreaRows(p.location, 2)}" onchange="updateField(${currentProjectIdx},'location',this.value)">${escapeHtml(p.location)}</textarea></div>
+    <div class="meta-item"><label>Ngày bắt đầu</label><input type="date" class="date-input" style="width:100%" value="${p.start}" onchange="updateField(${currentProjectIdx},'start',this.value);renderDetail()" /></div>
+    <div class="meta-item"><label>Tính Bước 14 dự phòng?</label>
+      <select class="sel-small" style="width:100%" onchange="updateField(${currentProjectIdx},'b14',this.value);renderDetail()">
+        <option value="Không" ${p.b14==="Không"?"selected":""}>Không</option>
+        <option value="Có" ${p.b14==="Có"?"selected":""}>Có</option>
+      </select>
+    </div>
+  `;
+
+  document.getElementById("detail-body").innerHTML = m.rows.map((r, idx) => `
+    <tr>
+      <td>${r.stt}</td>
+      <td>${r.phase}</td>
+      <td><strong>${r.step}</strong></td>
+      <td>${escapeHtml(r.desc)}<div class="note" style="margin-top:3px"><strong>Đầu ra:</strong> ${escapeHtml(r.output)}</div></td>
+      <td>${escapeHtml(r.lead)}</td>
+      <td>${r.days}</td>
+      <td>${fmtVN(r.start)}</td>
+      <td>${fmtVN(r.end)}</td>
+      <td>
+        <select class="sel-small" onchange="updateStepStatus(${currentProjectIdx},${idx},this.value)">
+          ${STATUS_OPTIONS.map(o => `<option value="${o}" ${r.status===o?"selected":""}>${o}</option>`).join("")}
+        </select>
+      </td>
+    </tr>
+  `).join("") + `
+    <tr class="total-row">
+      <td colspan="5">TỔNG CỘNG (13 bước chuẩn = 172 ngày LV; Bước 14 chỉ tính khi chọn "Có")</td>
+      <td>${p.b14 === "Có" ? 217 : 172}</td>
+      <td>${fmtVN(m.rows[0]?.start)}</td>
+      <td>${fmtVN(m.estEnd)}</td>
+      <td>${m.doneCount}/${m.totalSteps} xong</td>
+    </tr>
+  `;
+}
+
+function updateField(idx, field, val) {
+  if (state[idx][field] === val) return;
+  const labels = { name: "Tên dự án", location: "Địa điểm", start: "Ngày bắt đầu", b14: "Tính B14 dự phòng" };
+  pushUndo(`${state[idx].code} - ${labels[field] || field}`);
+  state[idx][field] = val;
+  saveState();
+  renderDashboard();
+}
+function updateStepStatus(pIdx, sIdx, val) {
+  if (state[pIdx].statuses[sIdx] === val) return;
+  pushUndo(`${state[pIdx].code} - Bước ${sIdx + 1}`);
+  state[pIdx].statuses[sIdx] = val;
+  saveState();
+  renderDetail();
+}
+
+function buildProjectTableRows(p, m) {
+  return m.rows.map(r => `
+    <tr>
+      <td align="center">${r.stt}</td>
+      <td>${escapeHtml(r.phase)}</td>
+      <td><b>${escapeHtml(r.step)}</b></td>
+      <td>${escapeHtml(r.desc)}</td>
+      <td>${escapeHtml(r.lead)}</td>
+      <td align="center">${r.days}</td>
+      <td align="center">${fmtVN(r.start)}</td>
+      <td align="center">${fmtVN(r.end)}</td>
+      <td align="center">${escapeHtml(r.status)}</td>
+    </tr>
+  `).join("");
+}
+
+function exportProjectWord(idx) {
+  const p = state[idx];
+  const m = computeSchedule(p);
+  const totalDays = p.b14 === "Có" ? 217 : 172;
+  const html = `
+  <html xmlns:o="urn:schemas-microsoft-com:office:office"
+        xmlns:w="urn:schemas-microsoft-com:office:word"
+        xmlns="http://www.w3.org/TR/REC-html40">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      @page { size: A4 landscape; margin: 1.5cm; }
+      body { font-family: "Times New Roman", serif; font-size: 11pt; color: #000; }
+      h1 { font-size: 15pt; text-align: center; margin: 0 0 6pt 0; text-transform: uppercase; }
+      h2 { font-size: 12pt; text-align: center; margin: 0 0 10pt 0; font-weight: normal; }
+      .meta td { border: none; padding: 3pt 6pt; }
+      table.grid { width: 100%; border-collapse: collapse; font-size: 10pt; }
+      table.grid th, table.grid td { border: 1px solid #333; padding: 5pt; vertical-align: top; }
+      table.grid th { background: #1e3a8a; color: #fff; text-align: center; }
+      tr.total td { background: #e2e8f0; font-weight: bold; }
+    </style>
+  </head>
+  <body>
+    <p style="text-align:center;font-weight:bold;margin:0;">ỦY BAN NHÂN DÂN PHƯỜNG AN PHÚ - BAN QUẢN LÝ</p>
+    <h1>TIẾN ĐỘ THỰC HIỆN DỰ ÁN: ${escapeHtml(p.code)}</h1>
+    <h2><b>${escapeHtml(p.name)}</b></h2>
+    <table class="meta" width="100%">
+      <tr>
+        <td><b>Địa điểm:</b> ${escapeHtml(p.location || "Chưa cập nhật")}</td>
+        <td><b>Ngày bắt đầu:</b> ${fmtVN(p.start)}</td>
+      </tr>
+      <tr>
+        <td><b>Tính B14 dự phòng:</b> ${escapeHtml(p.b14)}</td>
+        <td><b>HT dự kiến:</b> ${fmtVN(m.estEnd)} | <b>Tiến độ:</b> ${m.doneCount}/${m.totalSteps} bước (${Math.round(m.progress*100)}%)</td>
+      </tr>
+    </table>
+    <table class="grid">
+      <thead>
+        <tr>
+          <th>STT</th><th>Giai đoạn</th><th>Bước</th><th>Nội dung công việc</th><th>Cơ quan chủ trì</th><th>Ngày LV</th><th>Bắt đầu</th><th>Kết thúc</th><th>Trạng thái</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${buildProjectTableRows(p, m)}
+        <tr class="total">
+          <td colspan="5">TỔNG CỘNG (${m.totalSteps} bước áp dụng)</td>
+          <td align="center">${totalDays}</td>
+          <td align="center">${fmtVN(m.rows[0]?.start)}</td>
+          <td align="center">${fmtVN(m.estEnd)}</td>
+          <td align="center">${m.doneCount}/${m.totalSteps} xong</td>
+        </tr>
+      </tbody>
+    </table>
+  </body>
+  </html>`;
+  downloadBlob(new Blob(["\uFEFF", html], { type: "application/msword;charset=utf-8" }), `${p.code}_${safeFileName(p.name)}.doc`);
+}
+
+function exportProjectExcel(idx) {
+  const p = state[idx];
+  const m = computeSchedule(p);
+  const totalDays = p.b14 === "Có" ? 217 : 172;
+  const html = `
+  <html xmlns:o="urn:schemas-microsoft-com:office:office"
+        xmlns:x="urn:schemas-microsoft-com:office:excel"
+        xmlns="http://www.w3.org/TR/REC-html40">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      table { border-collapse: collapse; font-family: Arial, sans-serif; font-size: 10pt; }
+      th, td { border: 1px solid #444; padding: 5px; vertical-align: top; }
+      th { background-color: #1e3a8a; color: #ffffff; font-weight: bold; text-align: center; }
+      .title { font-size: 14pt; font-weight: bold; color: #1e3a8a; border: none; }
+      .total td { background-color: #dbeafe; font-weight: bold; }
+    </style>
+  </head>
+  <body>
+    <table>
+      <tr><td colspan="9" class="title">${escapeHtml(p.code)}: ${escapeHtml(p.name)}</td></tr>
+      <tr><td colspan="9">Địa điểm: ${escapeHtml(p.location || "Chưa cập nhật")} | Bắt đầu: ${fmtVN(p.start)} | B14 dự phòng: ${escapeHtml(p.b14)} | HT dự kiến: ${fmtVN(m.estEnd)} | Tiến độ: ${m.doneCount}/${m.totalSteps} (${Math.round(m.progress*100)}%)</td></tr>
+      <tr></tr>
+      <thead>
+        <tr>
+          <th>STT</th><th>Giai đoạn</th><th>Bước thực hiện</th><th>Nội dung công việc chi tiết</th><th>Cơ quan chủ trì</th><th>Số ngày LV</th><th>Ngày bắt đầu</th><th>Ngày kết thúc</th><th>Trạng thái</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${buildProjectTableRows(p, m)}
+        <tr class="total">
+          <td colspan="5">TỔNG CỘNG (${m.totalSteps} bước áp dụng)</td>
+          <td align="center">${totalDays}</td>
+          <td align="center">${fmtVN(m.rows[0]?.start)}</td>
+          <td align="center">${fmtVN(m.estEnd)}</td>
+          <td align="center">${m.doneCount}/${m.totalSteps} xong</td>
+        </tr>
+      </tbody>
+    </table>
+  </body>
+  </html>`;
+  downloadBlob(new Blob(["\uFEFF", html], { type: "application/vnd.ms-excel;charset=utf-8" }), `${p.code}_${safeFileName(p.name)}.xls`);
+}
+
+function buildSummaryRowsHtml() {
+  const stats = getKPIStats();
+  return state.map((p, i) => {
+    const m = stats.metrics[i];
+    return `
+      <tr>
+        <td align="center">${i + 1}</td>
+        <td align="center"><b>${escapeHtml(p.code)}</b></td>
+        <td>${escapeHtml(p.name)}</td>
+        <td>${escapeHtml(p.location || "")}</td>
+        <td align="center">${fmtVN(p.start)}</td>
+        <td align="center">${escapeHtml(p.b14)}</td>
+        <td align="center">${fmtVN(m.estEnd)}</td>
+        <td align="center">${m.doneCount}/${m.totalSteps}</td>
+        <td align="center">${Math.round(m.progress * 100)}%</td>
+        <td align="center">${escapeHtml(m.overall)}</td>
+      </tr>
+    `;
+  }).join("");
+}
+
+function exportSummaryWord() {
+  const stats = getKPIStats();
+  const detailSections = state.map((p, i) => {
+    const m = stats.metrics[i];
+    const totalDays = p.b14 === "Có" ? 217 : 172;
+    return `
+      <div class="page-break"></div>
+      <h3>${escapeHtml(p.code)}: ${escapeHtml(p.name)}</h3>
+      <p style="margin:0 0 6pt 0;font-size:10pt;"><b>Địa điểm:</b> ${escapeHtml(p.location || "Chưa cập nhật")} | <b>Bắt đầu:</b> ${fmtVN(p.start)} | <b>HT dự kiến:</b> ${fmtVN(m.estEnd)} | <b>Tiến độ:</b> ${m.doneCount}/${m.totalSteps} (${Math.round(m.progress*100)}%) | <b>Trạng thái:</b> ${escapeHtml(m.overall)}</p>
+      <table class="grid">
+        <thead>
+          <tr><th>STT</th><th>Giai đoạn</th><th>Bước</th><th>Nội dung công việc</th><th>Cơ quan chủ trì</th><th>Ngày LV</th><th>Bắt đầu</th><th>Kết thúc</th><th>Trạng thái</th></tr>
+        </thead>
+        <tbody>
+          ${buildProjectTableRows(p, m)}
+          <tr class="total">
+            <td colspan="5">TỔNG CỘNG (${m.totalSteps} bước)</td>
+            <td align="center">${totalDays}</td>
+            <td align="center">${fmtVN(m.rows[0]?.start)}</td>
+            <td align="center">${fmtVN(m.estEnd)}</td>
+            <td align="center">${m.doneCount}/${m.totalSteps} xong</td>
+          </tr>
+        </tbody>
+      </table>
+    `;
+  }).join("");
+
+  const html = `
+  <html xmlns:o="urn:schemas-microsoft-com:office:office"
+        xmlns:w="urn:schemas-microsoft-com:office:word"
+        xmlns="http://www.w3.org/TR/REC-html40">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      @page { size: A4 landscape; margin: 1.3cm; }
+      body { font-family: "Times New Roman", serif; font-size: 10.5pt; color: #000; }
+      h1 { font-size: 15pt; text-align: center; margin: 0 0 4pt 0; text-transform: uppercase; }
+      h3 { font-size: 12pt; margin: 10pt 0 4pt 0; color: #1e3a8a; }
+      .kpi-table { width: 100%; border-collapse: collapse; margin-bottom: 10pt; }
+      .kpi-table td { border: 1px solid #94a3b8; padding: 6pt; text-align: center; background: #f8fafc; }
+      table.grid { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+      table.grid th, table.grid td { border: 1px solid #333; padding: 4pt; vertical-align: top; }
+      table.grid th { background: #1e3a8a; color: #fff; text-align: center; }
+      tr.total td { background: #e2e8f0; font-weight: bold; }
+      .page-break { page-break-before: always; }
+    </style>
+  </head>
+  <body>
+    <p style="text-align:center;font-weight:bold;margin:0;">ỦY BAN NHÂN DÂN PHƯỜNG AN PHÚ - BAN QUẢN LÝ</p>
+    <h1>BÁO CÁO TỔNG HỢP TIẾN ĐỘ 20 DỰ ÁN PTQĐ (261231)</h1>
+    <table class="kpi-table">
+      <tr>
+        <td><b>Đang quản lý:</b> ${stats.total}</td>
+        <td><b>Hoàn thành:</b> ${stats.done}</td>
+        <td><b>Đang triển khai:</b> ${stats.active}</td>
+        <td><b>Tổng bước xong:</b> ${stats.stepsDone}</td>
+        <td><b>Tiến độ TB:</b> ${stats.avg}%</td>
+      </tr>
+    </table>
+    <table class="grid">
+      <thead>
+        <tr><th>STT</th><th>Mã DA</th><th>Tên dự án</th><th>Địa điểm</th><th>Bắt đầu</th><th>B14?</th><th>HT dự kiến</th><th>Đã xong</th><th>Tiến độ</th><th>Trạng thái</th></tr>
+      </thead>
+      <tbody>${buildSummaryRowsHtml()}</tbody>
+    </table>
+    ${detailSections}
+  </body>
+  </html>`;
+  downloadBlob(new Blob(["\uFEFF", html], { type: "application/msword;charset=utf-8" }), "Tong_hop_tien_do_20_DA_PTQD_261231.doc");
+}
+
+function exportSummaryExcel() {
+  const stats = getKPIStats();
+  const detailBlocks = state.map((p, i) => {
+    const m = stats.metrics[i];
+    const totalDays = p.b14 === "Có" ? 217 : 172;
+    return `
+      <tr></tr>
+      <tr><td colspan="9" class="sec">${escapeHtml(p.code)}: ${escapeHtml(p.name)} (${escapeHtml(m.overall)} - ${Math.round(m.progress*100)}%)</td></tr>
+      <tr>
+        <th>STT</th><th>Giai đoạn</th><th>Bước</th><th>Nội dung công việc</th><th>Cơ quan chủ trì</th><th>Ngày LV</th><th>Bắt đầu</th><th>Kết thúc</th><th>Trạng thái</th>
+      </tr>
+      ${buildProjectTableRows(p, m)}
+      <tr class="total">
+        <td colspan="5">TỔNG CỘNG ${escapeHtml(p.code)}</td>
+        <td align="center">${totalDays}</td>
+        <td align="center">${fmtVN(m.rows[0]?.start)}</td>
+        <td align="center">${fmtVN(m.estEnd)}</td>
+        <td align="center">${m.doneCount}/${m.totalSteps} xong</td>
+      </tr>
+    `;
+  }).join("");
+
+  const html = `
+  <html xmlns:o="urn:schemas-microsoft-com:office:office"
+        xmlns:x="urn:schemas-microsoft-com:office:excel"
+        xmlns="http://www.w3.org/TR/REC-html40">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      table { border-collapse: collapse; font-family: Arial, sans-serif; font-size: 10pt; }
+      th, td { border: 1px solid #444; padding: 5px; vertical-align: top; }
+      th { background-color: #1e3a8a; color: #ffffff; font-weight: bold; text-align: center; }
+      .title { font-size: 14pt; font-weight: bold; color: #1e3a8a; border: none; }
+      .sec { background-color: #eff6ff; font-weight: bold; color: #1e3a8a; }
+      .total td { background-color: #dbeafe; font-weight: bold; }
+    </style>
+  </head>
+  <body>
+    <table>
+      <tr><td colspan="10" class="title">BÁO CÁO TỔNG HỢP TIẾN ĐỘ 20 DỰ ÁN PTQĐ — PHƯỜNG AN PHÚ</td></tr>
+      <tr><td colspan="10">Đang quản lý: ${stats.total} | Hoàn thành: ${stats.done} | Đang triển khai: ${stats.active} | Tổng bước xong: ${stats.stepsDone} | Tiến độ TB: ${stats.avg}%</td></tr>
+      <tr></tr>
+      <thead>
+        <tr><th>STT</th><th>Mã DA</th><th>Tên dự án</th><th>Địa điểm / Khu đất</th><th>Ngày bắt đầu</th><th>B14 dự phòng</th><th>HT dự kiến</th><th>Đã xong</th><th>Tiến độ</th><th>Trạng thái</th></tr>
+      </thead>
+      <tbody>${buildSummaryRowsHtml()}</tbody>
+    </table>
+    <br/>
+    <table>
+      <tbody>${detailBlocks}</tbody>
+    </table>
+  </body>
+  </html>`;
+  downloadBlob(new Blob(["\uFEFF", html], { type: "application/vnd.ms-excel;charset=utf-8" }), "Tong_hop_tien_do_20_DA_PTQD_261231.xls");
+}
+
+function renderTemplate() {
+  document.getElementById("template-body").innerHTML = STEPS.map(s => `
+    <tr>
+      <td>${s.stt}</td>
+      <td><strong>${s.step}</strong><div class="note">${s.phase}</div></td>
+      <td>${escapeHtml(s.desc)}</td>
+      <td>${s.days}</td>
+      <td>${escapeHtml(s.output)}</td>
+      <td>${escapeHtml(s.legal)}</td>
+    </tr>
+  `).join("");
+}
+function renderHolidays() {
+  document.getElementById("holidays-body").innerHTML = HOLIDAYS.map((h, i) => `
+    <tr><td>${i+1}</td><td>${fmtVN(h[0])}</td><td>${escapeHtml(h[1])}</td></tr>
+  `).join("");
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function escapeHtml(s) { return String(s||"").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m])); }
+
+renderTemplate();
+renderHolidays();
+renderDashboard();
+updateUndoButton();
+</script>
+</body>
+</html>
